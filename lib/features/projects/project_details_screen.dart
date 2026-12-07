@@ -1,8 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
+import '../../widgets/authenticated_image.dart';
 import '../../widgets/painting_step_paints.dart';
 import '../paints/paint_repository.dart';
 import 'project_form_dialog.dart';
@@ -38,6 +40,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   bool _isLoading = true;
   bool _isReorderingSteps = false;
   String? _error;
+  String? _photoError;
   final Set<String> _updatingSteps = {};
   List<ProjectPhoto> _photos = [];
   bool _isUploadingReferencePhotos = false;
@@ -75,18 +78,26 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _photoError = null;
     });
     try {
       final project = await widget.repository.getProject(projectId);
       final steps = await widget.repository.getProjectSteps(projectId);
-      final photos = widget.photoRepository == null
-          ? <ProjectPhoto>[]
-          : await widget.photoRepository!.getProjectPhotos(projectId);
+      var photos = <ProjectPhoto>[];
+      String? photoError;
+      if (widget.photoRepository != null) {
+        try {
+          photos = await widget.photoRepository!.getProjectPhotos(projectId);
+        } catch (error) {
+          photoError = projectPhotoErrorMessage(error);
+        }
+      }
       if (!mounted) return;
       setState(() {
         _project = project;
         _steps = [...steps]..sort((a, b) => a.stepOrder.compareTo(b.stepOrder));
         _photos = photos;
+        _photoError = photoError;
         _isLoading = false;
       });
     } catch (error) {
@@ -189,10 +200,11 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
       _steps = orderedSteps;
     });
     try {
-      await widget.repository.reorderProjectSteps(
+      final savedSteps = await widget.repository.reorderProjectSteps(
         projectId,
         orderedStepIds.whereType<String>().toList(),
       );
+      if (mounted) setState(() => _steps = savedSteps);
     } catch (error) {
       if (mounted) {
         setState(() => _steps = originalSteps);
@@ -308,10 +320,8 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
         );
         if (mounted) setState(() => _photos = [..._photos, photo]);
       }
-    } catch (error, stackTrace) {
-      debugPrint('[ProjectPhoto] Upload flow failed: $error');
-      debugPrint('[ProjectPhoto] Upload flow stack trace:\n$stackTrace');
-      await _showPhotoDiagnostic(error, stackTrace);
+    } catch (error) {
+      _showError(projectPhotoErrorMessage(error));
     } finally {
       if (mounted) {
         setState(() {
@@ -351,8 +361,21 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   }
 
   Future<void> _openPhoto(ProjectPhoto photo) => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => ProjectPhotoViewer(photo: photo)),
+    MaterialPageRoute<void>(
+      builder: (_) => ProjectPhotoViewer(
+        photo: photo,
+        loadImageBytes: _loadPhotoBytes,
+      ),
+    ),
   );
+
+  Future<Uint8List> _loadPhotoBytes(String imageUrl) {
+    final repository = widget.photoRepository;
+    if (repository == null) {
+      return Future.error(StateError('Project image loading is unavailable.'));
+    }
+    return repository.getImageBytes(imageUrl);
+  }
 
   Future<void> _deleteStep(ProjectStep step) async {
     final shouldDelete = await showDialog<bool>(
@@ -381,13 +404,6 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     if (shouldDelete != true) return;
 
     try {
-      if (widget.photoRepository != null) {
-        for (final photo in _photos.where(
-          (photo) => photo.projectStepId == step.id,
-        )) {
-          await widget.photoRepository!.deletePhoto(photo);
-        }
-      }
       await widget.repository.deleteProjectStep(step);
       await _loadProject();
     } catch (error) {
@@ -399,62 +415,6 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _showPhotoDiagnostic(Object error, StackTrace stackTrace) async {
-    if (!mounted) return;
-    final diagnostic = error is ProjectPhotoDiagnosticException
-        ? error.toString()
-        : ProjectPhotoDiagnosticException(
-            stage: 'image selection/upload flow',
-            error: error,
-            stackTrace: stackTrace,
-          ).toString();
-    final friendlyMessage = projectPhotoErrorMessage(error);
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Photo upload failed'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(friendlyMessage),
-                const SizedBox(height: 12),
-                const Text(
-                  'Diagnostic details (copy these to share the error):',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                SelectableText(
-                  diagnostic,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: diagnostic));
-              if (!dialogContext.mounted) return;
-              ScaffoldMessenger.of(dialogContext).showSnackBar(
-                const SnackBar(content: Text('Diagnostics copied.')),
-              );
-            },
-            icon: const Icon(Icons.copy),
-            label: const Text('Copy diagnostics'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -563,6 +523,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                                 _choosePhotos(projectStepId: step.id),
                             onPhotoTap: _openPhoto,
                             onPhotoDelete: _deletePhoto,
+                            onLoadImageBytes: _loadPhotoBytes,
                           );
                         },
                       ),
@@ -620,6 +581,14 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
           ],
         ),
         const SizedBox(height: 8),
+        if (_photoError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              _photoError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         if (referencePhotos.isEmpty && !_isUploadingReferencePhotos)
           Container(
             width: double.infinity,
@@ -678,6 +647,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
               final isCover = _project.coverPhotoId == photo.id;
               return _ProjectPhotoTile(
                 photo: photo,
+                loadImageBytes: _loadPhotoBytes,
                 isCover: isCover,
                 onTap: () => _openPhoto(photo),
                 onSelectCover: isCover ? null : () => _selectCover(photo),
@@ -744,15 +714,12 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (_coverPhoto?.signedUrl != null)
-              Image.network(
-                _coverPhoto!.signedUrl!,
+            if (_coverPhoto?.imageUrl != null)
+              AuthenticatedImage(
+                path: _coverPhoto!.imageUrl!,
+                loadBytes: _loadPhotoBytes,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  debugPrint(
-                    '[ProjectPhoto] Cover image load failed: '
-                    'photo=${_project.coverPhotoId}, error=$error\n$stackTrace',
-                  );
+                errorBuilder: (context, error) {
                   return Center(
                     child: Icon(_project.icon, color: Colors.white, size: 60),
                   );
@@ -853,6 +820,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
 class _ProjectPhotoTile extends StatelessWidget {
   const _ProjectPhotoTile({
     required this.photo,
+    required this.loadImageBytes,
     required this.isCover,
     required this.onTap,
     required this.onSelectCover,
@@ -860,6 +828,7 @@ class _ProjectPhotoTile extends StatelessWidget {
   });
 
   final ProjectPhoto photo;
+  final Future<Uint8List> Function(String) loadImageBytes;
   final bool isCover;
   final VoidCallback onTap;
   final VoidCallback? onSelectCover;
@@ -875,16 +844,13 @@ class _ProjectPhotoTile extends StatelessWidget {
           color: context.appPalette.elevatedSurface,
           child: InkWell(
             onTap: onTap,
-            child: photo.signedUrl == null
+            child: photo.imageUrl == null
                 ? const Center(child: Icon(Icons.broken_image_outlined))
-                : Image.network(
-                    photo.signedUrl!,
+                : AuthenticatedImage(
+                    path: photo.imageUrl!,
+                    loadBytes: loadImageBytes,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      debugPrint(
-                        '[ProjectPhoto] Gallery image load failed: '
-                        'photo=${photo.id}, error=$error\n$stackTrace',
-                      );
+                    errorBuilder: (context, error) {
                       return const Center(
                         child: Icon(Icons.broken_image_outlined),
                       );
@@ -939,11 +905,13 @@ class _ProjectPhotoTile extends StatelessWidget {
 class _StepPhotoPreview extends StatelessWidget {
   const _StepPhotoPreview({
     required this.photo,
+    required this.loadImageBytes,
     required this.onTap,
     required this.onDelete,
   });
 
   final ProjectPhoto photo;
+  final Future<Uint8List> Function(String) loadImageBytes;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -960,16 +928,13 @@ class _StepPhotoPreview extends StatelessWidget {
             color: context.appPalette.elevatedSurface,
             child: InkWell(
               onTap: onTap,
-              child: photo.signedUrl == null
+              child: photo.imageUrl == null
                   ? const Icon(Icons.broken_image_outlined, size: 18)
-                  : Image.network(
-                      photo.signedUrl!,
+                  : AuthenticatedImage(
+                      path: photo.imageUrl!,
+                      loadBytes: loadImageBytes,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        debugPrint(
-                          '[ProjectPhoto] Step preview load failed: '
-                          'photo=${photo.id}, error=$error\n$stackTrace',
-                        );
+                      errorBuilder: (context, error) {
                         return const Icon(
                           Icons.broken_image_outlined,
                           size: 18,
@@ -1017,6 +982,7 @@ class _StepCard extends StatelessWidget {
     required this.onAddPhoto,
     required this.onPhotoTap,
     required this.onPhotoDelete,
+    required this.onLoadImageBytes,
   });
 
   final ProjectStep step;
@@ -1032,6 +998,7 @@ class _StepCard extends StatelessWidget {
   final VoidCallback onAddPhoto;
   final ValueChanged<ProjectPhoto> onPhotoTap;
   final ValueChanged<ProjectPhoto> onPhotoDelete;
+  final Future<Uint8List> Function(String) onLoadImageBytes;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -1212,6 +1179,7 @@ class _StepCard extends StatelessWidget {
                                     padding: const EdgeInsets.only(right: 6),
                                     child: _StepPhotoPreview(
                                       photo: photo,
+                                      loadImageBytes: onLoadImageBytes,
                                       onTap: () => onPhotoTap(photo),
                                       onDelete: () => onPhotoDelete(photo),
                                     ),

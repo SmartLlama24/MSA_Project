@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
 import '../../data/sample_data.dart';
+import '../../services/api_client.dart';
+import '../../services/secure_token_storage.dart';
 import '../auth/auth_error_message.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -40,7 +41,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isLoggingOut = true);
     try {
       await widget.onLogout();
-    } on AuthException catch (error) {
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      }
+    } on TokenStorageException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(authErrorMessage(error))));

@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
+import '../../widgets/authenticated_image.dart';
 import '../paints/paint_repository.dart';
 import 'painting_scheme_details_screen.dart';
 import 'painting_scheme_form_screen.dart';
@@ -247,6 +250,7 @@ class _PaintingSchemesScreenState extends State<PaintingSchemesScreen> {
           final scheme = _schemes[index];
           return _SchemeRecipeCard(
             scheme: scheme,
+            loadPreviewBytes: widget.repository.getPreviewBytes,
             onTap: () => _openDetails(scheme),
             onEdit: () => _openForm(scheme),
             onDuplicate: () => _duplicate(scheme),
@@ -261,6 +265,7 @@ class _PaintingSchemesScreenState extends State<PaintingSchemesScreen> {
 class _SchemeRecipeCard extends StatelessWidget {
   const _SchemeRecipeCard({
     required this.scheme,
+    required this.loadPreviewBytes,
     required this.onTap,
     required this.onEdit,
     required this.onDuplicate,
@@ -268,6 +273,7 @@ class _SchemeRecipeCard extends StatelessWidget {
   });
 
   final PaintingScheme scheme;
+  final Future<Uint8List> Function(String) loadPreviewBytes;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDuplicate;
@@ -313,10 +319,11 @@ class _SchemeRecipeCard extends StatelessWidget {
                       if (photoUrl == null)
                         const _SchemePlaceholder()
                       else
-                        Image.network(
-                          photoUrl,
+                        AuthenticatedImage(
+                          path: photoUrl,
+                          loadBytes: loadPreviewBytes,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const _SchemePlaceholder(),
+                          errorBuilder: (_, _) => const _SchemePlaceholder(),
                         ),
                       DecoratedBox(
                         decoration: BoxDecoration(

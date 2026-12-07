@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
 import '../projects/project_photo_repository.dart';
 import '../projects/project_repository.dart';
+import '../../widgets/authenticated_image.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -42,18 +44,7 @@ class HomeScreenState extends State<HomeScreen> {
       _projectsError = null;
     });
     try {
-      var projects = await widget.projectRepository.getRecentProjects();
-      final photoRepository = widget.photoRepository;
-      if (photoRepository != null) {
-        projects = await Future.wait(
-          projects.map((project) async {
-            final photoId = project.coverPhotoId;
-            if (photoId == null) return project;
-            final url = await photoRepository.getSignedUrlForPhoto(photoId);
-            return project.copyWith(coverPhotoUrl: url);
-          }),
-        );
-      }
+      final projects = await widget.projectRepository.getRecentProjects();
       if (!mounted) return;
       setState(() {
         _recentProjects = projects;
@@ -140,6 +131,7 @@ class HomeScreenState extends State<HomeScreen> {
           else
             _CurrentProjectFeature(
               project: currentProject,
+              loadImageBytes: widget.photoRepository?.getImageBytes,
               onTap: () => widget.onOpenProject(currentProject),
             ),
           const SizedBox(height: 14),
@@ -159,6 +151,7 @@ class HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: ProjectPreviewCard(
                   project: project,
+                  loadImageBytes: widget.photoRepository?.getImageBytes,
                   onTap: () => widget.onOpenProject(project),
                 ),
               ),
@@ -310,9 +303,14 @@ class _EmptyWorkbench extends StatelessWidget {
 }
 
 class _CurrentProjectFeature extends StatelessWidget {
-  const _CurrentProjectFeature({required this.project, required this.onTap});
+  const _CurrentProjectFeature({
+    required this.project,
+    required this.loadImageBytes,
+    required this.onTap,
+  });
 
   final PaintingProject project;
+  final Future<Uint8List> Function(String)? loadImageBytes;
   final VoidCallback onTap;
 
   @override
@@ -340,7 +338,10 @@ class _CurrentProjectFeature extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _ProjectArtwork(project: project),
+                    _ProjectArtwork(
+                      project: project,
+                      loadImageBytes: loadImageBytes,
+                    ),
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -464,13 +465,17 @@ class _CurrentProjectFeature extends StatelessWidget {
 }
 
 class _ProjectArtwork extends StatelessWidget {
-  const _ProjectArtwork({required this.project});
+  const _ProjectArtwork({
+    required this.project,
+    required this.loadImageBytes,
+  });
 
   final PaintingProject project;
+  final Future<Uint8List> Function(String)? loadImageBytes;
 
   @override
   Widget build(BuildContext context) {
-    final photoUrl = project.coverPhotoUrl;
+    final photoUrl = project.coverImagePath;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -479,7 +484,7 @@ class _ProjectArtwork extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
       ),
-      child: photoUrl == null
+      child: photoUrl == null || loadImageBytes == null
           ? Center(
               child: Icon(
                 project.icon,
@@ -487,10 +492,11 @@ class _ProjectArtwork extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.82),
               ),
             )
-          : Image.network(
-              photoUrl,
+          : AuthenticatedImage(
+              path: photoUrl,
+              loadBytes: loadImageBytes!,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Center(
+              errorBuilder: (context, error) => Center(
                 child: Icon(
                   project.icon,
                   size: 64,
@@ -539,9 +545,11 @@ class ProjectPreviewCard extends StatelessWidget {
     super.key,
     required this.project,
     required this.onTap,
+    this.loadImageBytes,
   });
 
   final PaintingProject project;
+  final Future<Uint8List> Function(String)? loadImageBytes;
   final VoidCallback onTap;
 
   @override
@@ -568,7 +576,10 @@ class ProjectPreviewCard extends StatelessWidget {
                 height: 50,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: _ProjectArtwork(project: project),
+                  child: _ProjectArtwork(
+                    project: project,
+                    loadImageBytes: loadImageBytes,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),

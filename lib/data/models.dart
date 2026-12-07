@@ -16,6 +16,7 @@ class PaintingProject {
     this.coverPhotoId,
     this.coverPhotoUrl,
     this.lastStepCompletedAt,
+    this.sourceSchemeId,
   });
 
   final String? id;
@@ -30,8 +31,21 @@ class PaintingProject {
   final String? coverPhotoId;
   final String? coverPhotoUrl;
   final DateTime? lastStepCompletedAt;
+  final String? sourceSchemeId;
+
+  String? get coverImagePath =>
+      coverPhotoUrl ??
+      (id != null && coverPhotoId != null ? '/api/projects/$id/cover' : null);
 
   factory PaintingProject.fromMap(Map<String, dynamic> map) {
+    final projectId = map['id'] as String?;
+    final coverPhotoId =
+        map['coverPhotoId'] as String? ?? map['cover_photo_id'] as String?;
+    final coverPhotoUrl = map['coverPhotoUrl'] as String? ??
+        map['cover_photo_url'] as String? ??
+        (projectId != null && coverPhotoId != null
+            ? '/api/projects/$projectId/cover'
+            : null);
     final storedStatus = switch (map['status']) {
       'in_progress' => ProjectStatus.inProgress,
       'completed' => ProjectStatus.completed,
@@ -45,10 +59,22 @@ class PaintingProject {
     final stepMaps = stepRows is List
         ? stepRows.whereType<Map<String, dynamic>>().toList()
         : <Map<String, dynamic>>[];
-    final completedStepCount = stepMaps
-        .where((step) => step['is_completed'] == true)
-        .length;
-    final lastCompletionValue = map['last_step_completed_at'];
+    final completedCountValue =
+        map['completedStepCount'] ?? map['completed_step_count'];
+    final totalCountValue = map['totalStepCount'] ?? map['total_step_count'];
+    final completedStepCount = completedCountValue is num
+        ? completedCountValue.toInt()
+        : stepMaps
+              .where(
+                (step) =>
+                    step['isCompleted'] == true || step['is_completed'] == true,
+              )
+              .length;
+    final totalStepCount = totalCountValue is num
+        ? totalCountValue.toInt()
+        : stepMaps.length;
+    final lastCompletionValue =
+        map['lastStepCompletedAt'] ?? map['last_step_completed_at'];
     final lastStepCompletedAt = lastCompletionValue is DateTime
         ? lastCompletionValue
         : lastCompletionValue is String
@@ -60,7 +86,7 @@ class PaintingProject {
         ? ProjectStatus.planned
         : ProjectStatus.inProgress;
     return PaintingProject(
-      id: map['id'] as String?,
+      id: projectId,
       name: map['name'] as String? ?? 'Untitled project',
       subject: map['subject'] as String? ?? '',
       progress: progress,
@@ -68,10 +94,12 @@ class PaintingProject {
       icon: _projectIcon(status),
       colors: _projectColors(status),
       completedStepCount: completedStepCount,
-      totalStepCount: stepMaps.length,
-      coverPhotoId: map['cover_photo_id'] as String?,
-      coverPhotoUrl: map['cover_photo_url'] as String?,
+      totalStepCount: totalStepCount,
+      coverPhotoId: coverPhotoId,
+      coverPhotoUrl: coverPhotoUrl,
       lastStepCompletedAt: lastStepCompletedAt,
+      sourceSchemeId: map['sourceSchemeId'] as String? ??
+          map['source_scheme_id'] as String?,
     );
   }
 
@@ -82,6 +110,7 @@ class PaintingProject {
     String? coverPhotoId,
     String? coverPhotoUrl,
     DateTime? lastStepCompletedAt,
+    String? sourceSchemeId,
     bool clearCover = false,
   }) => PaintingProject(
     id: id,
@@ -96,14 +125,13 @@ class PaintingProject {
     coverPhotoId: clearCover ? null : coverPhotoId ?? this.coverPhotoId,
     coverPhotoUrl: clearCover ? null : coverPhotoUrl ?? this.coverPhotoUrl,
     lastStepCompletedAt: lastStepCompletedAt ?? this.lastStepCompletedAt,
+    sourceSchemeId: sourceSchemeId ?? this.sourceSchemeId,
   );
 
-  Map<String, dynamic> toInsertMap({required String userId}) => {
-    'user_id': userId,
+  Map<String, dynamic> toCreateMap() => {
     'name': name,
     'subject': subject,
-    'status': _statusToDatabase(status),
-    'progress': progress,
+    if (sourceSchemeId != null) 'sourceSchemeId': sourceSchemeId,
   };
 
   Map<String, dynamic> toUpdateMap() => {
@@ -136,35 +164,35 @@ class ProjectPhoto {
   const ProjectPhoto({
     required this.id,
     required this.projectId,
-    required this.storagePath,
     required this.createdAt,
     this.projectStepId,
-    this.signedUrl,
+    this.imageType = 'reference',
+    this.originalFilename,
+    this.contentType,
+    this.fileSize,
+    this.imageUrl,
   });
 
   final String id;
   final String projectId;
-  final String storagePath;
   final DateTime createdAt;
   final String? projectStepId;
-  final String? signedUrl;
+  final String imageType;
+  final String? originalFilename;
+  final String? contentType;
+  final int? fileSize;
+  final String? imageUrl;
 
   factory ProjectPhoto.fromMap(Map<String, dynamic> map) => ProjectPhoto(
     id: map['id'] as String,
-    projectId: map['project_id'] as String,
-    storagePath: map['storage_path'] as String,
-    createdAt: DateTime.parse(map['created_at'] as String),
-    projectStepId: map['project_step_id'] as String?,
-    signedUrl: map['signed_url'] as String?,
-  );
-
-  ProjectPhoto withSignedUrl(String url) => ProjectPhoto(
-    id: id,
-    projectId: projectId,
-    storagePath: storagePath,
-    createdAt: createdAt,
-    projectStepId: projectStepId,
-    signedUrl: url,
+    projectId: (map['projectId'] ?? map['project_id']) as String,
+    createdAt: DateTime.parse((map['createdAt'] ?? map['created_at']) as String),
+    projectStepId: (map['projectStepId'] ?? map['project_step_id']) as String?,
+    imageType: map['imageType'] as String? ?? 'reference',
+    originalFilename: map['originalFilename'] as String?,
+    contentType: map['contentType'] as String?,
+    fileSize: (map['fileSize'] as num?)?.toInt(),
+    imageUrl: map['imageUrl'] as String? ?? map['contentUrl'] as String?,
   );
 }
 
@@ -173,7 +201,6 @@ class PaintingScheme {
     required this.id,
     required this.name,
     this.description,
-    this.previewStoragePath,
     this.previewUrl,
     this.steps = const [],
     this.stepCount,
@@ -182,7 +209,6 @@ class PaintingScheme {
   final String id;
   final String name;
   final String? description;
-  final String? previewStoragePath;
   final String? previewUrl;
   final List<PaintingSchemeStep> steps;
   final int? stepCount;
@@ -191,18 +217,18 @@ class PaintingScheme {
     id: map['id'] as String,
     name: map['name'] as String,
     description: map['description'] as String?,
-    previewStoragePath: map['preview_storage_path'] as String?,
-    steps: (map['painting_scheme_steps'] as List? ?? const [])
+    previewUrl: map['previewUrl'] as String? ?? map['preview_url'] as String?,
+    steps: (map['steps'] as List? ?? map['painting_scheme_steps'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map(PaintingSchemeStep.fromMap)
         .toList(),
+    stepCount: (map['stepCount'] as num?)?.toInt(),
   );
 
   PaintingScheme withPreviewUrl(String? url) => PaintingScheme(
     id: id,
     name: name,
     description: description,
-    previewStoragePath: previewStoragePath,
     previewUrl: url,
     steps: steps,
     stepCount: stepCount,
@@ -211,7 +237,6 @@ class PaintingScheme {
   PaintingScheme copyWith({
     String? name,
     String? description,
-    String? previewStoragePath,
     String? previewUrl,
     List<PaintingSchemeStep>? steps,
     int? stepCount,
@@ -221,24 +246,10 @@ class PaintingScheme {
     id: id,
     name: name ?? this.name,
     description: clearDescription ? null : description ?? this.description,
-    previewStoragePath: clearPreview
-        ? null
-        : previewStoragePath ?? this.previewStoragePath,
     previewUrl: clearPreview ? null : previewUrl ?? this.previewUrl,
     steps: steps ?? this.steps,
     stepCount: stepCount ?? this.stepCount,
   );
-
-  Map<String, dynamic> toInsertMap({required String userId}) => {
-    'user_id': userId,
-    'name': name.trim(),
-    'description': _trimOrNull(description),
-  };
-
-  Map<String, dynamic> toUpdateMap() => {
-    'name': name.trim(),
-    'description': _trimOrNull(description),
-  };
 }
 
 class PaintingSchemeStep {
@@ -258,37 +269,28 @@ class PaintingSchemeStep {
   final String description;
   final List<CatalogPaint> paints;
 
-  factory PaintingSchemeStep.fromMap(Map<String, dynamic> map) =>
-      PaintingSchemeStep(
+  factory PaintingSchemeStep.fromMap(Map<String, dynamic> map) {
+    final paintRows = map['paints'] ?? map['painting_scheme_step_paints'];
+    final paints = paintRows is List
+        ? paintRows
+              .whereType<Map<String, dynamic>>()
+              .map((row) {
+                final nestedPaint = row['paints'];
+                return nestedPaint is Map<String, dynamic> ? nestedPaint : row;
+              })
+              .map(CatalogPaint.fromMap)
+              .toList()
+        : <CatalogPaint>[];
+    return PaintingSchemeStep(
         id: map['id'] as String,
-        schemeId: map['scheme_id'] as String,
-        stepOrder: (map['step_order'] as num).toInt(),
+        schemeId: map['schemeId'] as String? ?? map['scheme_id'] as String,
+        stepOrder:
+            ((map['stepOrder'] ?? map['step_order']) as num).toInt(),
         title: map['title'] as String,
         description: map['description'] as String? ?? '',
-        paints: (map['painting_scheme_step_paints'] as List? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map((row) => row['paints'])
-            .whereType<Map<String, dynamic>>()
-            .map(CatalogPaint.fromMap)
-            .toList(),
+        paints: paints,
       );
-
-  Map<String, dynamic> toInsertMap() => {
-    'scheme_id': schemeId,
-    'step_order': stepOrder,
-    'title': title.trim(),
-    'description': description.trim(),
-  };
-
-  Map<String, dynamic> toUpdateMap() => {
-    'title': title.trim(),
-    'description': description.trim(),
-  };
-}
-
-String? _trimOrNull(String? value) {
-  final trimmed = value?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
 }
 
 class ProjectStep {
@@ -311,27 +313,32 @@ class ProjectStep {
   final List<CatalogPaint> paints;
 
   factory ProjectStep.fromMap(Map<String, dynamic> map) {
-    final orderValue = map['step_order'];
+    final orderValue = map['stepOrder'] ?? map['step_order'];
     if (orderValue is! num) {
       throw const FormatException('Project step has an invalid order.');
     }
-    final paintRows = map['step_paints'];
+    final paintRows = map['paints'] ?? map['step_paints'];
     final paints = paintRows is List
         ? paintRows
               .whereType<Map<String, dynamic>>()
-              .map((row) => row['paints'])
-              .whereType<Map<String, dynamic>>()
+              .map((row) {
+                final nestedPaint = row['paints'];
+                return nestedPaint is Map<String, dynamic>
+                    ? nestedPaint
+                    : row;
+              })
               .map(CatalogPaint.fromMap)
               .toList()
         : <CatalogPaint>[];
 
     return ProjectStep(
       id: map['id'] as String?,
-      projectId: map['project_id'] as String,
+      projectId: map['projectId'] as String? ?? map['project_id'] as String,
       stepOrder: orderValue.toInt(),
       title: map['title'] as String? ?? 'Untitled step',
       instructions: map['instructions'] as String? ?? '',
-      isCompleted: map['is_completed'] as bool? ?? false,
+      isCompleted:
+          map['isCompleted'] as bool? ?? map['is_completed'] as bool? ?? false,
       paints: paints,
     );
   }
@@ -403,11 +410,14 @@ class PaintBrand {
 
   factory PaintBrand.fromMap(Map<String, dynamic> map) {
     final paintRows = map['paints'];
-    Color? color;
+    Color? color = parsePaintColor(
+      map['representativeHexColor'] as String? ??
+          map['representative_hex_color'] as String?,
+    );
     if (paintRows is List) {
       for (final row in paintRows) {
         if (row is Map<String, dynamic>) {
-          color = parsePaintColor(row['hex_color']);
+          color ??= parsePaintColor(row['hex_color']);
           if (color != null) break;
         }
       }
@@ -417,7 +427,7 @@ class PaintBrand {
       id: map['id'] as String,
       name: map['name'] as String? ?? 'Unknown brand',
       color: color,
-      logoPath: map['logo_path'] as String?,
+      logoPath: map['logoPath'] as String? ?? map['logo_path'] as String?,
     );
   }
 }
@@ -446,10 +456,11 @@ class CatalogPaint {
     final statusRow = userPaints is List && userPaints.isNotEmpty
         ? userPaints.first
         : null;
-    final statusValue = statusRow is Map<String, dynamic>
-        ? statusRow['status']
-        : null;
-    final brandRow = map['paint_brands'];
+    final statusValue =
+        map['userStatus'] ??
+        map['status'] ??
+        (statusRow is Map<String, dynamic> ? statusRow['status'] : null);
+    final brandRow = map['brand'] ?? map['paint_brands'];
 
     return CatalogPaint(
       id: map['id'] as String,
@@ -457,8 +468,8 @@ class CatalogPaint {
       brandName: brandRow is Map<String, dynamic>
           ? brandRow['name'] as String?
           : null,
-      paintType: map['paint_type'] as String?,
-      hexColor: map['hex_color'] as String?,
+      paintType: map['paintType'] as String? ?? map['paint_type'] as String?,
+      hexColor: map['hexColor'] as String? ?? map['hex_color'] as String?,
       userStatus: PaintOwnershipStatus.fromDatabase(statusValue),
     );
   }
@@ -478,11 +489,12 @@ enum PaintOwnershipStatus {
   owned,
   wanted;
 
-  static PaintOwnershipStatus fromDatabase(Object? value) => switch (value) {
-    'owned' => PaintOwnershipStatus.owned,
-    'wanted' => PaintOwnershipStatus.wanted,
-    _ => PaintOwnershipStatus.unowned,
-  };
+  static PaintOwnershipStatus fromDatabase(Object? value) =>
+      switch (value?.toString().toLowerCase()) {
+        'owned' => PaintOwnershipStatus.owned,
+        'wanted' => PaintOwnershipStatus.wanted,
+        _ => PaintOwnershipStatus.unowned,
+      };
 
   String? get databaseValue => switch (this) {
     PaintOwnershipStatus.unowned => null,

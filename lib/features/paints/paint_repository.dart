@@ -1,72 +1,157 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+// ignore_for_file: prefer_initializing_formals
 
+import '../../app/backend_config.dart';
 import '../../data/models.dart';
+import '../../services/api_client.dart';
 
 abstract interface class PaintRepository {
   Future<List<PaintBrand>> getBrands();
 
+  Future<PaintBrand> getBrandDetails(String brandId);
+
   Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands);
 
-  Future<List<CatalogPaint>> getPaintsForBrand(String brandId);
+  Future<List<CatalogPaint>> getPaintsForBrand(
+    String brandId, {
+    String? search,
+  });
 
-  Future<List<CatalogPaint>> getCatalogPaints();
+  Future<CatalogPaint> getPaintDetails(String paintId);
+
+  Future<List<CatalogPaint>> getCatalogPaints({
+    String? brandId,
+    String? search,
+  });
+
+  Future<List<CatalogPaint>> getUserPaints({
+    PaintOwnershipStatus? status,
+  });
+
+  Future<Map<String, PaintOwnershipStatus>> getPaintStatuses(
+    Set<String> paintIds,
+  );
 
   Future<void> setPaintStatus(String paintId, PaintOwnershipStatus status);
 }
 
-class SupabasePaintRepository implements PaintRepository {
-  const SupabasePaintRepository(this._client);
+abstract interface class BrandLogoProvider {
+  Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands);
+}
 
-  final SupabaseClient _client;
-
-  @override
-  Future<List<PaintBrand>> getBrands() async {
-    final rows = await _client
-        .from('paint_brands')
-        .select('id, name, logo_path, paints!inner(hex_color)')
-        .order('name')
-        .order(
-          'hex_color',
-          ascending: true,
-          nullsFirst: false,
-          referencedTable: 'paints',
-        )
-        .limit(1, referencedTable: 'paints');
-    return rows.map(PaintBrand.fromMap).toList();
-  }
+class BackendBrandLogoProvider implements BrandLogoProvider {
+  const BackendBrandLogoProvider();
 
   @override
   Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands) async {
-    final storage = _client.storage.from('Brand Logos');
     final urls = <String, String>{};
     for (final brand in brands) {
       final path = brand.logoPath?.trim();
       if (path != null && path.isNotEmpty) {
-        urls[brand.id] = storage.getPublicUrl(path);
+        urls[brand.id] =
+            '${BackendConfig.baseUrl}/api/brands/${Uri.encodeComponent(brand.id)}/logo';
       }
     }
     return urls;
   }
+}
+
+class BackendPaintRepository implements PaintRepository {
+  const BackendPaintRepository({
+    required ApiClient apiClient,
+    required BrandLogoProvider brandLogoProvider,
+  }) : _apiClient = apiClient,
+       _brandLogoProvider = brandLogoProvider;
+
+  final ApiClient _apiClient;
+  final BrandLogoProvider _brandLogoProvider;
 
   @override
-  Future<List<CatalogPaint>> getPaintsForBrand(String brandId) async {
-    final userId = _userId;
-    final rows = await _client
-        .from('paints')
-        .select('id, name, paint_type, hex_color, user_paints(status)')
-        .eq('brand_id', brandId)
-        .eq('user_paints.user_id', userId)
-        .order('name');
+  Future<List<PaintBrand>> getBrands() async {
+    final rows = await _apiClient.getListJson('/api/paint-brands');
+    return rows.map(PaintBrand.fromMap).toList();
+  }
+
+  @override
+  Future<PaintBrand> getBrandDetails(String brandId) async {
+    final response = await _apiClient.getJson('/api/paint-brands/$brandId');
+    return PaintBrand.fromMap(response);
+  }
+
+  @override
+  Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands) =>
+      _brandLogoProvider.getBrandLogoUrls(brands);
+
+  @override
+  Future<List<CatalogPaint>> getPaintsForBrand(
+    String brandId, {
+    String? search,
+  }) async {
+    final paints = await getCatalogPaints(brandId: brandId, search: search);
+    if (paints.isEmpty) return paints;
+    final statuses = await getPaintStatuses(
+      paints.map((paint) => paint.id).toSet(),
+    );
+    return paints
+        .map(
+          (paint) => paint.withUserStatus(
+            statuses[paint.id] ?? PaintOwnershipStatus.unowned,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<CatalogPaint> getPaintDetails(String paintId) async {
+    final response = await _apiClient.getJson('/api/paints/$paintId');
+    return CatalogPaint.fromMap(response);
+  }
+
+  @override
+  Future<List<CatalogPaint>> getCatalogPaints({
+    String? brandId,
+    String? search,
+  }) async {
+    final queryParameters = <String>[];
+    if (brandId != null) {
+      queryParameters.add('brandId=${Uri.encodeQueryComponent(brandId)}');
+    }
+    final normalizedSearch = search?.trim();
+    if (normalizedSearch != null && normalizedSearch.isNotEmpty) {
+      queryParameters.add(
+        'search=${Uri.encodeQueryComponent(normalizedSearch)}',
+      );
+    }
+    final query = queryParameters.isEmpty
+        ? ''
+        : '?${queryParameters.join('&')}';
+    final rows = await _apiClient.getListJson('/api/paints$query');
     return rows.map(CatalogPaint.fromMap).toList();
   }
 
   @override
-  Future<List<CatalogPaint>> getCatalogPaints() async {
-    final rows = await _client
-        .from('paints')
-        .select('id, name, paint_type, hex_color, paint_brands(name)')
-        .order('name');
-    return rows.map(CatalogPaint.fromMap).toList();
+  Future<List<CatalogPaint>> getUserPaints({
+    PaintOwnershipStatus? status,
+  }) async {
+    final query = status == null
+        ? ''
+        : '?status=${Uri.encodeQueryComponent(status.name.toUpperCase())}';
+    final rows = await _apiClient.getListJson(
+      '/api/user/paints$query',
+      authenticated: true,
+    );
+    return rows.map(_paintFromUserPaint).toList();
+  }
+
+  @override
+  Future<Map<String, PaintOwnershipStatus>> getPaintStatuses(
+    Set<String> paintIds,
+  ) async {
+    if (paintIds.isEmpty) return {};
+    final collection = await getUserPaints();
+    return {
+      for (final paint in collection)
+        if (paintIds.contains(paint.id)) paint.id: paint.userStatus,
+    };
   }
 
   @override
@@ -74,40 +159,42 @@ class SupabasePaintRepository implements PaintRepository {
     String paintId,
     PaintOwnershipStatus status,
   ) async {
-    final userId = _userId;
-    final databaseValue = status.databaseValue;
-
-    if (databaseValue == null) {
-      await _client
-          .from('user_paints')
-          .delete()
-          .eq('user_id', userId)
-          .eq('paint_id', paintId);
+    final path = '/api/user/paints/$paintId';
+    if (status == PaintOwnershipStatus.unowned) {
+      await _apiClient.deleteJson(path, authenticated: true);
       return;
     }
-
-    await _client.from('user_paints').upsert({
-      'user_id': userId,
-      'paint_id': paintId,
-      'status': databaseValue,
-    }, onConflict: 'user_id,paint_id');
+    await _apiClient.putJson(
+      path,
+      body: {'status': status.name.toUpperCase()},
+      authenticated: true,
+    );
   }
 
-  String get _userId {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) {
-      throw StateError('A signed-in user is required to manage paint status.');
+  CatalogPaint _paintFromUserPaint(Map<String, dynamic> response) {
+    final paint = response['paint'];
+    if (paint is! Map<String, dynamic>) {
+      throw const FormatException('User paint response has no paint details.');
     }
-    return userId;
+    return CatalogPaint.fromMap({
+      ...paint,
+      'userStatus': response['status'],
+    });
   }
 }
 
 String paintRepositoryErrorMessage(Object error) {
+  if (error is ApiException) {
+    if (error.statusCode == 401) {
+      return 'Your session has expired. Sign in again and retry.';
+    }
+    if (error.isNetworkFailure) {
+      return 'Could not connect to the paint catalog. Check your connection and try again.';
+    }
+    return error.message;
+  }
   if (error is StateError) {
     return 'Your session has expired. Sign in again and retry.';
-  }
-  if (error is PostgrestException) {
-    return 'Could not load the paint catalog. Check your connection and try again.';
   }
   return 'Something went wrong while loading paints. Please try again.';
 }

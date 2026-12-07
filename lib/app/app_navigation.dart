@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/api_client.dart';
 import 'app_theme.dart';
 import '../data/models.dart';
 import '../features/home/home_screen.dart';
@@ -19,8 +19,9 @@ class AppNavigation extends StatefulWidget {
     super.key,
     required this.email,
     required this.onLogout,
-    this.projectRepository,
-    this.paintRepository,
+    required this.paintRepository,
+    required this.projectRepository,
+    this.apiClient,
     this.photoRepository,
     this.schemeRepository,
     this.schemePreviewPicker,
@@ -30,8 +31,9 @@ class AppNavigation extends StatefulWidget {
 
   final String email;
   final Future<void> Function() onLogout;
-  final ProjectRepository? projectRepository;
-  final PaintRepository? paintRepository;
+  final PaintRepository paintRepository;
+  final ProjectRepository projectRepository;
+  final ApiClient? apiClient;
   final ProjectPhotoRepository? photoRepository;
   final PaintingSchemeRepository? schemeRepository;
   final SchemePreviewPicker? schemePreviewPicker;
@@ -55,18 +57,24 @@ class _AppNavigationState extends State<AppNavigation> {
   @override
   void initState() {
     super.initState();
-    _projectRepository =
-        widget.projectRepository ??
-        SupabaseProjectRepository(Supabase.instance.client);
-    _paintRepository =
-        widget.paintRepository ??
-        SupabasePaintRepository(Supabase.instance.client);
+    _projectRepository = widget.projectRepository;
+    _paintRepository = widget.paintRepository;
+    final apiClient = widget.apiClient;
     _photoRepository =
         widget.photoRepository ??
-        SupabaseProjectPhotoRepository(Supabase.instance.client);
+        (apiClient == null
+            ? throw StateError('The project photo API is required.')
+            : BackendProjectPhotoRepository(apiClient));
     _schemeRepository =
         widget.schemeRepository ??
-        SupabasePaintingSchemeRepository(Supabase.instance.client);
+        (apiClient != null
+            ? BackendPaintingSchemeRepository(
+                apiClient,
+                paintRepository: _paintRepository,
+              )
+            : throw StateError(
+                'The painting scheme API is required.',
+              ));
     _schemePreviewPicker =
         widget.schemePreviewPicker ?? DeviceSchemePreviewPicker();
   }

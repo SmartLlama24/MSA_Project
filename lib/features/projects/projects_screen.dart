@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:typed_data';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
@@ -9,18 +9,19 @@ import 'project_form_dialog.dart';
 import 'project_photo_repository.dart';
 import 'project_repository.dart';
 import '../schemes/painting_scheme_repository.dart';
+import '../../widgets/authenticated_image.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({
     super.key,
-    this.repository,
-    this.paintRepository,
+    required this.repository,
+    required this.paintRepository,
     this.photoRepository,
     this.schemeRepository,
   });
 
-  final ProjectRepository? repository;
-  final PaintRepository? paintRepository;
+  final ProjectRepository repository;
+  final PaintRepository paintRepository;
   final ProjectPhotoRepository? photoRepository;
   final PaintingSchemeRepository? schemeRepository;
 
@@ -39,12 +40,8 @@ class ProjectsScreenState extends State<ProjectsScreen> {
   @override
   void initState() {
     super.initState();
-    _repository =
-        widget.repository ??
-        SupabaseProjectRepository(Supabase.instance.client);
-    _paintRepository =
-        widget.paintRepository ??
-        SupabasePaintRepository(Supabase.instance.client);
+    _repository = widget.repository;
+    _paintRepository = widget.paintRepository;
     _photoRepository = widget.photoRepository;
     _loadProjects();
   }
@@ -55,17 +52,7 @@ class ProjectsScreenState extends State<ProjectsScreen> {
       _error = null;
     });
     try {
-      var projects = await _repository.getProjects();
-      if (widget.photoRepository != null) {
-        projects = await Future.wait(
-          projects.map((project) async {
-            final photoId = project.coverPhotoId;
-            if (photoId == null) return project;
-            final url = await _photoRepository!.getSignedUrlForPhoto(photoId);
-            return project.copyWith(coverPhotoUrl: url);
-          }),
-        );
-      }
+      final projects = await _repository.getProjects();
       if (!mounted) return;
       setState(() {
         _projects = projects;
@@ -101,6 +88,7 @@ class ProjectsScreenState extends State<ProjectsScreen> {
         onSave: _repository.createProject,
         schemes: schemes,
         loadScheme: schemeRepository?.getScheme,
+        loadSchemePreviewBytes: schemeRepository?.getPreviewBytes,
         onCreateFromScheme: schemeRepository == null
             ? null
             : ({required name, required subject, required schemeId}) async {
@@ -155,19 +143,32 @@ class ProjectsScreenState extends State<ProjectsScreen> {
     );
     if (shouldDelete != true) return;
 
+    var photoCleanupFailed = false;
     try {
       final photoRepository = widget.photoRepository;
       if (photoRepository != null) {
-        final photos = await photoRepository.getProjectPhotos(projectId);
-        for (final photo in photos) {
-          await photoRepository.deletePhoto(photo);
+        try {
+          final photos = await photoRepository.getProjectPhotos(projectId);
+          for (final photo in photos) {
+            await photoRepository.deletePhoto(photo);
+          }
+        } catch (error) {
+          photoCleanupFailed = true;
+          debugPrint('[ProjectPhoto] Project photo cleanup failed: $error');
         }
       }
       await _repository.deleteProject(projectId);
       await _loadProjects();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Project deleted.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              photoCleanupFailed
+                  ? 'Project deleted, but its photos could not be cleaned up.'
+                  : 'Project deleted.',
+            ),
+          ),
+        );
       }
     } catch (error) {
       if (mounted) {
@@ -326,7 +327,8 @@ class ProjectsScreenState extends State<ProjectsScreen> {
             padding: const EdgeInsets.only(bottom: 14),
             child: _ProjectCard(
               project: project,
-              coverPhotoUrl: project.coverPhotoUrl,
+              coverPhotoUrl: project.coverImagePath,
+              loadImageBytes: _photoRepository?.getImageBytes,
               onTap: () => _openDetails(project),
               onEdit: () => _editProject(project),
               onDelete: () => _deleteProject(project),
@@ -342,6 +344,7 @@ class _ProjectCard extends StatelessWidget {
   const _ProjectCard({
     required this.project,
     required this.coverPhotoUrl,
+    required this.loadImageBytes,
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
@@ -349,6 +352,7 @@ class _ProjectCard extends StatelessWidget {
 
   final PaintingProject project;
   final String? coverPhotoUrl;
+  final Future<Uint8List> Function(String)? loadImageBytes;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -392,7 +396,7 @@ class _ProjectCard extends StatelessWidget {
                           end: Alignment.bottomRight,
                         ),
                       ),
-                      child: coverPhotoUrl == null
+                      child: coverPhotoUrl == null || loadImageBytes == null
                           ? Center(
                               child: Icon(
                                 project.icon,
@@ -400,10 +404,11 @@ class _ProjectCard extends StatelessWidget {
                                 color: Colors.white.withValues(alpha: 0.82),
                               ),
                             )
-                          : Image.network(
-                              coverPhotoUrl!,
+                          : AuthenticatedImage(
+                              path: coverPhotoUrl!,
+                              loadBytes: loadImageBytes!,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
+                              errorBuilder: (context, error) =>
                                   Center(
                                     child: Icon(
                                       project.icon,

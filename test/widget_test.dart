@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
@@ -1114,7 +1115,7 @@ void main() {
 
     await tester.ensureVisible(find.text('Prime armor'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.broken_image_outlined).last);
+    await tester.tap(find.byType(Image).last);
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
     await tester.pageBack();
@@ -1126,7 +1127,7 @@ void main() {
     expect(projectRepository.coverPhotoId, firstCoverId);
   });
 
-  testWidgets('shows detailed photo upload diagnostics in app', (
+  testWidgets('shows a clear photo upload error in app', (
     WidgetTester tester,
   ) async {
     final project = PaintingProject(
@@ -1140,14 +1141,7 @@ void main() {
     );
     final photoRepository = _FakeProjectPhotoRepository(
       onCoverChanged: (_) {},
-      uploadError: ProjectPhotoDiagnosticException(
-        stage: 'Storage upload (bucket=project-progress)',
-        error: '403 Unauthorized',
-        stackTrace: StackTrace.current,
-        supabaseDetails:
-            'Supabase Storage HTTP status: 403\n'
-            'Supabase Storage message: new row violates row-level security policy',
-      ),
+      uploadError: ArgumentError('Choose a JPEG, PNG, or WebP image.'),
     );
 
     await tester.pumpWidget(
@@ -1176,22 +1170,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Photo upload failed'), findsOneWidget);
-    expect(
-      find.textContaining('Storage upload (bucket=project-progress)'),
-      findsNWidgets(2),
-    );
-    expect(find.textContaining('403 Unauthorized'), findsOneWidget);
-    expect(
-      find.textContaining('new row violates row-level security policy'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Stack trace:'), findsOneWidget);
-
-    await tester.tap(find.text('Copy diagnostics'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Photo upload failed'), findsOneWidget);
+    expect(find.text('Choose a JPEG, PNG, or WebP image.'), findsOneWidget);
   });
 
   testWidgets('tracks step completion and associated catalog paints', (
@@ -1335,6 +1314,9 @@ class _FakePaintingSchemeRepository implements PaintingSchemeRepository {
   int getSchemeCalls = 0;
   int reorderStepsCalls = 0;
   Object? reorderError;
+
+  @override
+  Future<Uint8List> getPreviewBytes(String previewUrl) async => Uint8List(0);
 
   @override
   Future<List<PaintingScheme>> getSchemes() async => [
@@ -1484,7 +1466,7 @@ class _FakePaintingSchemeRepository implements PaintingSchemeRepository {
   }
 
   @override
-  Future<void> reorderSteps(
+  Future<List<PaintingSchemeStep>> reorderSteps(
     String schemeId,
     List<String> orderedStepIds,
   ) async {
@@ -1495,7 +1477,7 @@ class _FakePaintingSchemeRepository implements PaintingSchemeRepository {
       () => [...schemes.firstWhere((scheme) => scheme.id == schemeId).steps],
     );
     final byId = {for (final step in steps) step.id: step};
-    _steps[schemeId] = [
+    final reordered = [
       for (var index = 0; index < orderedStepIds.length; index++)
         PaintingSchemeStep(
           id: byId[orderedStepIds[index]]!.id,
@@ -1506,6 +1488,8 @@ class _FakePaintingSchemeRepository implements PaintingSchemeRepository {
           paints: byId[orderedStepIds[index]]!.paints,
         ),
     ];
+    _steps[schemeId] = reordered;
+    return reordered;
   }
 
   @override
@@ -1529,10 +1513,10 @@ class _FakeAuthService implements AuthService {
   Future<void> signOut() async {}
 
   @override
-  Future<bool> signUp({
+  Future<void> signUp({
     required String email,
     required String password,
-  }) async => false;
+  }) async {}
 }
 
 class _FakeProjectRepository implements ProjectRepository {
@@ -1677,14 +1661,14 @@ class _FakeProjectRepository implements ProjectRepository {
   }
 
   @override
-  Future<void> reorderProjectSteps(
+  Future<List<ProjectStep>> reorderProjectSteps(
     String projectId,
     List<String> orderedStepIds,
   ) async {
     reorderProjectStepsCalls++;
     final steps = stepsByProject[projectId]!;
     final stepsById = {for (final step in steps) step.id!: step};
-    stepsByProject[projectId] = [
+    final reordered = [
       for (var index = 0; index < orderedStepIds.length; index++)
         ProjectStep(
           id: stepsById[orderedStepIds[index]]!.id,
@@ -1696,6 +1680,8 @@ class _FakeProjectRepository implements ProjectRepository {
           paints: stepsById[orderedStepIds[index]]!.paints,
         ),
     ];
+    stepsByProject[projectId] = reordered;
+    return reordered;
   }
 
   @override
@@ -1782,13 +1768,26 @@ class _FakePaintRepository implements PaintRepository {
   Future<List<PaintBrand>> getBrands() async => brands;
 
   @override
+  Future<PaintBrand> getBrandDetails(String brandId) async =>
+      brands.firstWhere((brand) => brand.id == brandId);
+
+  @override
   Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands) async =>
       {};
 
   @override
-  Future<List<CatalogPaint>> getPaintsForBrand(String brandId) async {
+  Future<List<CatalogPaint>> getPaintsForBrand(
+    String brandId, {
+    String? search,
+  }) async {
     lastRequestedBrandId = brandId;
-    return (paintsByBrand[brandId] ?? [])
+    final paints = paintsByBrand[brandId] ?? [];
+    return paints
+        .where(
+          (paint) =>
+              search == null ||
+              paint.name.toLowerCase().contains(search.toLowerCase()),
+        )
         .map(
           (paint) => paint.withUserStatus(
             statuses[paint.id] ?? PaintOwnershipStatus.unowned,
@@ -1798,9 +1797,45 @@ class _FakePaintRepository implements PaintRepository {
   }
 
   @override
-  Future<List<CatalogPaint>> getCatalogPaints() async => [
-    for (final paints in paintsByBrand.values) ...paints,
+  Future<CatalogPaint> getPaintDetails(String paintId) async =>
+      [for (final paints in paintsByBrand.values) ...paints]
+          .firstWhere((paint) => paint.id == paintId);
+
+  @override
+  Future<List<CatalogPaint>> getCatalogPaints({
+    String? brandId,
+    String? search,
+  }) async {
+    final paints = brandId == null
+        ? [for (final brandPaints in paintsByBrand.values) ...brandPaints]
+        : paintsByBrand[brandId] ?? [];
+    return paints
+        .where(
+          (paint) =>
+              search == null ||
+              paint.name.toLowerCase().contains(search.toLowerCase()),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<CatalogPaint>> getUserPaints({
+    PaintOwnershipStatus? status,
+  }) async => [
+    for (final paints in paintsByBrand.values)
+      for (final paint in paints)
+        if (statuses[paint.id] == status ||
+            (status == null && statuses.containsKey(paint.id)))
+          paint.withUserStatus(statuses[paint.id]!),
   ];
+
+  @override
+  Future<Map<String, PaintOwnershipStatus>> getPaintStatuses(
+    Set<String> paintIds,
+  ) async => {
+    for (final entry in statuses.entries)
+      if (paintIds.contains(entry.key)) entry.key: entry.value,
+  };
 
   @override
   Future<void> setPaintStatus(
@@ -1849,8 +1884,8 @@ class _FakeProjectPhotoRepository implements ProjectPhotoRepository {
       id: 'photo-${_nextId++}',
       projectId: projectId,
       projectStepId: projectStepId,
-      storagePath: '$projectId/${image.name}',
       createdAt: DateTime.utc(2026, 1, 1),
+      imageUrl: '/api/projects/$projectId/photos/photo-${_nextId - 1}/content',
     );
     photos.add(photo);
     return photo;
@@ -1872,6 +1907,7 @@ class _FakeProjectPhotoRepository implements ProjectPhotoRepository {
   }
 
   @override
-  Future<String> getSignedUrlForPhoto(String photoId) async =>
-      'https://example.test/$photoId';
+  Future<Uint8List> getImageBytes(String imageUrl) async => base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=',
+  );
 }

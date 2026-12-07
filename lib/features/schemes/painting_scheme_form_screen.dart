@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
+import '../../widgets/authenticated_image.dart';
 import 'painting_scheme_repository.dart';
 
 class PaintingSchemeFormScreen extends StatefulWidget {
@@ -213,10 +214,11 @@ class _PaintingSchemeFormScreenState extends State<PaintingSchemeFormScreen> {
     final url = _removePreview ? null : widget.scheme?.previewUrl;
     if (url != null) {
       return _imageBox(
-        Image.network(
-          url,
+        AuthenticatedImage(
+          path: url,
+          loadBytes: widget.repository.getPreviewBytes,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) =>
+          errorBuilder: (context, error) =>
               const Icon(Icons.broken_image_outlined, size: 40),
         ),
       );

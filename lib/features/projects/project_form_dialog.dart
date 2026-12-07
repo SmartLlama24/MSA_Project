@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
+import '../../widgets/authenticated_image.dart';
 import '../schemes/painting_scheme_repository.dart';
 import 'project_repository.dart';
 
@@ -12,6 +15,7 @@ class ProjectFormDialog extends StatefulWidget {
     required this.onSave,
     this.schemes = const [],
     this.loadScheme,
+    this.loadSchemePreviewBytes,
     this.onCreateFromScheme,
   });
 
@@ -19,6 +23,7 @@ class ProjectFormDialog extends StatefulWidget {
   final Future<PaintingProject> Function(PaintingProject project) onSave;
   final List<PaintingScheme> schemes;
   final Future<PaintingScheme> Function(String schemeId)? loadScheme;
+  final Future<Uint8List> Function(String previewUrl)? loadSchemePreviewBytes;
   final Future<PaintingProject> Function({
     required String name,
     required String subject,
@@ -344,15 +349,17 @@ class _ProjectFormDialogState extends State<ProjectFormDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (detailed.previewUrl != null)
+                if (detailed.previewUrl != null &&
+                    widget.loadSchemePreviewBytes != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      detailed.previewUrl!,
+                    child: AuthenticatedImage(
+                      path: detailed.previewUrl!,
+                      loadBytes: widget.loadSchemePreviewBytes!,
                       height: 130,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _schemeImage(null, 130),
+                      errorBuilder: (_, _) => _schemeImage(null, 130),
                     ),
                   ),
                 if (detailed.description?.isNotEmpty == true) ...[
@@ -410,7 +417,7 @@ class _ProjectFormDialogState extends State<ProjectFormDialog> {
     child: SizedBox(
       width: size,
       height: size,
-      child: url == null
+      child: url == null || widget.loadSchemePreviewBytes == null
           ? ColoredBox(
               color: context.appPalette.elevatedSurface,
               child: Icon(
@@ -418,10 +425,13 @@ class _ProjectFormDialogState extends State<ProjectFormDialog> {
                 color: context.appPalette.accent,
               ),
             )
-          : Image.network(
-              url,
+          : AuthenticatedImage(
+              path: url,
+              loadBytes: widget.loadSchemePreviewBytes!,
+              width: size,
+              height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => ColoredBox(
+              errorBuilder: (_, _) => ColoredBox(
                 color: context.appPalette.elevatedSurface,
                 child: Icon(Icons.broken_image_outlined),
               ),

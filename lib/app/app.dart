@@ -1,12 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../features/auth/auth_controller.dart';
 import '../features/auth/auth_gate.dart';
+import '../features/paints/paint_repository.dart';
+import '../features/projects/project_repository.dart';
+import '../services/api_client.dart';
 import 'app_theme.dart';
 import 'theme_preferences.dart';
 
 class MiniatureApp extends StatefulWidget {
-  const MiniatureApp({super.key, this.initialTheme = PaintbenchTheme.darkGold});
+  const MiniatureApp({
+    super.key,
+    required this.authController,
+    required this.paintRepository,
+    required this.projectRepository,
+    required this.apiClient,
+    this.initialTheme = PaintbenchTheme.darkGold,
+  });
 
+  final AuthController authController;
+  final PaintRepository paintRepository;
+  final ProjectRepository projectRepository;
+  final ApiClient apiClient;
   final PaintbenchTheme initialTheme;
 
   @override
@@ -15,6 +32,18 @@ class MiniatureApp extends StatefulWidget {
 
 class _MiniatureAppState extends State<MiniatureApp> {
   late PaintbenchTheme _selectedTheme = widget.initialTheme;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.authController.initialize());
+  }
+
+  @override
+  void dispose() {
+    widget.authController.dispose();
+    super.dispose();
+  }
 
   Future<void> _changeTheme(PaintbenchTheme theme) async {
     if (theme == _selectedTheme) return;
@@ -35,6 +64,10 @@ class _MiniatureAppState extends State<MiniatureApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.themeFor(_selectedTheme),
       home: AuthGate(
+        authController: widget.authController,
+        paintRepository: widget.paintRepository,
+        projectRepository: widget.projectRepository,
+        apiClient: widget.apiClient,
         selectedTheme: _selectedTheme,
         onThemeChanged: _changeTheme,
       ),

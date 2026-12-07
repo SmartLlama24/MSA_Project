@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../services/api_client.dart';
+import '../../services/secure_token_storage.dart';
 import '../../app/app_theme.dart';
 import 'auth_error_message.dart';
 import 'auth_service.dart';
@@ -25,7 +26,6 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isRegistering = false;
   bool _isLoading = false;
   String? _feedback;
-  bool _isSuccess = false;
 
   @override
   void dispose() {
@@ -45,28 +45,21 @@ class _AuthScreenState extends State<AuthScreen> {
 
     try {
       if (_isRegistering) {
-        final signedIn = await widget.authService.signUp(
+        await widget.authService.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
-
-        if (!signedIn && mounted) {
-          setState(() {
-            _isSuccess = true;
-            _feedback = 'If this email can be registered, check your inbox for a confirmation link. If you already have an account, sign in instead.';
-          });
-        }
       } else {
         await widget.authService.signIn(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
       }
-    } on AuthRetryableFetchException catch (error) {
-      _showError(authErrorMessage(error));
     } on TimeoutException catch (error) {
       _showError(authErrorMessage(error));
-    } on AuthException catch (error) {
+    } on ApiException catch (error) {
+      _showError(authErrorMessage(error));
+    } on TokenStorageException catch (error) {
       _showError(authErrorMessage(error));
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -76,7 +69,6 @@ class _AuthScreenState extends State<AuthScreen> {
   void _showError(String message) {
     if (!mounted) return;
     setState(() {
-      _isSuccess = false;
       _feedback = message;
     });
   }
@@ -217,9 +209,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           Text(
                             _feedback!,
                             style: TextStyle(
-                              color: _isSuccess
-                                  ? context.appPalette.accent
-                                  : Theme.of(context).colorScheme.error,
+                              color: Theme.of(context).colorScheme.error,
                             ),
                           ),
                         ],

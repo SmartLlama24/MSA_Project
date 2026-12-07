@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
@@ -7,9 +6,9 @@ import 'brand_paints_screen.dart';
 import 'paint_repository.dart';
 
 class PaintsScreen extends StatefulWidget {
-  const PaintsScreen({super.key, this.repository});
+  const PaintsScreen({super.key, required this.repository});
 
-  final PaintRepository? repository;
+  final PaintRepository repository;
 
   @override
   State<PaintsScreen> createState() => _PaintsScreenState();
@@ -20,13 +19,11 @@ class _PaintsScreenState extends State<PaintsScreen> {
   List<PaintBrand> _brands = [];
   bool _isLoading = true;
   String? _error;
-  String? _logoError;
 
   @override
   void initState() {
     super.initState();
-    _repository =
-        widget.repository ?? SupabasePaintRepository(Supabase.instance.client);
+    _repository = widget.repository;
     _loadBrands();
   }
 
@@ -34,23 +31,15 @@ class _PaintsScreenState extends State<PaintsScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
-      _logoError = null;
     });
     try {
       final brands = await _repository.getBrands();
-      Map<String, String> logoUrls = {};
-      String? logoError;
-      try {
-        logoUrls = await _repository.getBrandLogoUrls(brands);
-      } on StorageException {
-        logoError = 'Brand logos are unavailable right now. Showing color placeholders.';
-      }
+      final logoUrls = await _repository.getBrandLogoUrls(brands);
       if (!mounted) return;
       setState(() {
         _brands = brands
             .map((brand) => brand.withLogoUrl(logoUrls[brand.id]))
             .toList();
-        _logoError = logoError;
         _isLoading = false;
       });
     } catch (error) {
@@ -160,14 +149,6 @@ class _PaintsScreenState extends State<PaintsScreen> {
 
     return Column(
       children: [
-        if (_logoError != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Text(
-              _logoError!,
-              style: TextStyle(color: context.appPalette.mutedText),
-            ),
-          ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _loadBrands,

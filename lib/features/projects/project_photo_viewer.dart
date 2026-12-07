@@ -1,12 +1,20 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
+import '../../widgets/authenticated_image.dart';
 
 class ProjectPhotoViewer extends StatelessWidget {
-  const ProjectPhotoViewer({super.key, required this.photo});
+  const ProjectPhotoViewer({
+    super.key,
+    required this.photo,
+    required this.loadImageBytes,
+  });
 
   final ProjectPhoto photo;
+  final Future<Uint8List> Function(String) loadImageBytes;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -19,22 +27,20 @@ class ProjectPhotoViewer extends StatelessWidget {
       child: InteractiveViewer(
         minScale: 0.8,
         maxScale: 5,
-        child: Image.network(
-          photo.signedUrl ?? '',
+        child: photo.imageUrl == null
+            ? const Icon(Icons.broken_image_outlined, color: Colors.white, size: 56)
+            : AuthenticatedImage(
+          path: photo.imageUrl!,
+          loadBytes: loadImageBytes,
           fit: BoxFit.contain,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
+          loadingBuilder: (context) {
             return Center(
               child: CircularProgressIndicator(
                 color: context.appPalette.accent,
               ),
             );
           },
-          errorBuilder: (context, error, stackTrace) {
-            debugPrint(
-              '[ProjectPhoto] Full-screen image load failed: '
-              'photo=${photo.id}, error=$error\n$stackTrace',
-            );
+          errorBuilder: (context, error) {
             return Icon(
               Icons.broken_image_outlined,
               color: context.appPalette.mutedText,

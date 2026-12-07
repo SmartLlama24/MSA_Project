@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
+import '../../widgets/authenticated_image.dart';
 import '../../widgets/painting_step_paints.dart';
 import '../paints/paint_repository.dart';
 import '../projects/step_paint_picker_dialog.dart';
@@ -161,10 +162,13 @@ class _PaintingSchemeDetailsScreenState
       _scheme = _scheme.copyWith(steps: reorderedSteps);
     });
     try {
-      await widget.repository.reorderSteps(
+      final savedSteps = await widget.repository.reorderSteps(
         _scheme.id,
         reorderedSteps.map((step) => step.id).toList(),
       );
+      if (mounted) {
+        setState(() => _scheme = _scheme.copyWith(steps: savedSteps));
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _scheme = _scheme.copyWith(steps: originalSteps));
@@ -225,12 +229,12 @@ class _PaintingSchemeDetailsScreenState
                 if (_scheme.previewUrl != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(20),
-                    child: Image.network(
-                      _scheme.previewUrl!,
+                    child: AuthenticatedImage(
+                      path: _scheme.previewUrl!,
+                      loadBytes: widget.repository.getPreviewBytes,
                       width: double.infinity,
-                      height: 190,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _previewPlaceholder(),
+                      errorBuilder: (_, _) => _previewPlaceholder(),
                     ),
                   )
                 else
