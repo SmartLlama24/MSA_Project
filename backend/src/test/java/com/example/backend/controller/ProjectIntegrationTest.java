@@ -51,11 +51,17 @@ class ProjectIntegrationTest extends TestJwtProperties {
     }
 
     @Test
-    void requiresAuthenticationForProjectsAndSteps() throws Exception {
+    void requiresAuthenticationForProtectedRoutesAndDeniesUnknownRoutes() throws Exception {
         UUID projectId = UUID.randomUUID();
         mockMvc.perform(get("/api/projects")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/projects/{projectId}/steps", projectId))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/unconfigured"))
+                .andExpect(status().isUnauthorized());
+        RegisteredUser user = registerUser();
+        mockMvc.perform(get("/api/unconfigured")
+                        .header("Authorization", bearer(user.accessToken())))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/projects")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Untitled\",\"subject\":\"Miniature\"}"))
@@ -81,7 +87,9 @@ class ProjectIntegrationTest extends TestJwtProperties {
         mockMvc.perform(get("/api/projects")
                         .header("Authorization", bearer(owner.accessToken())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(projectId));
+                .andExpect(jsonPath("$[0].id").value(projectId))
+                .andExpect(jsonPath("$[0].completedStepCount").value(0))
+                .andExpect(jsonPath("$[0].totalStepCount").value(0));
         mockMvc.perform(get("/api/projects")
                         .header("Authorization", bearer(otherUser.accessToken())))
                 .andExpect(status().isOk())
@@ -215,6 +223,30 @@ class ProjectIntegrationTest extends TestJwtProperties {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Missing\",\"instructions\":\"Missing step instructions.\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void projectListCalculatesStepProgressInBatch() throws Exception {
+        RegisteredUser user = registerUser();
+        String projectId = createProject(user);
+        String firstStepId = createStep(user, projectId, "Basecoat", "Apply basecoat.");
+        createStep(user, projectId, "Shade", "Apply shade.");
+        mockMvc.perform(put(
+                                "/api/projects/{projectId}/steps/{stepId}/completion",
+                                projectId,
+                                firstStepId)
+                        .header("Authorization", bearer(user.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isCompleted\":true}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/projects")
+                        .header("Authorization", bearer(user.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(projectId))
+                .andExpect(jsonPath("$[0].completedStepCount").value(1))
+                .andExpect(jsonPath("$[0].totalStepCount").value(2))
+                .andExpect(jsonPath("$[0].lastStepCompletedAt").isNotEmpty());
     }
 
     private String createProject(RegisteredUser user) throws Exception {

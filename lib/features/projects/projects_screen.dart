@@ -143,31 +143,12 @@ class ProjectsScreenState extends State<ProjectsScreen> {
     );
     if (shouldDelete != true) return;
 
-    var photoCleanupFailed = false;
     try {
-      final photoRepository = widget.photoRepository;
-      if (photoRepository != null) {
-        try {
-          final photos = await photoRepository.getProjectPhotos(projectId);
-          for (final photo in photos) {
-            await photoRepository.deletePhoto(photo);
-          }
-        } catch (error) {
-          photoCleanupFailed = true;
-          debugPrint('[ProjectPhoto] Project photo cleanup failed: $error');
-        }
-      }
       await _repository.deleteProject(projectId);
       await _loadProjects();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              photoCleanupFailed
-                  ? 'Project deleted, but its photos could not be cleaned up.'
-                  : 'Project deleted.',
-            ),
-          ),
+          const SnackBar(content: Text('Project deleted.')),
         );
       }
     } catch (error) {

@@ -36,7 +36,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/projects/**").authenticated()
                         .requestMatchers("/api/painting-schemes/**").authenticated()
                         .requestMatchers("/api/user/**").authenticated()
-                        .anyRequest().permitAll())
+                        .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) ->
                                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED))

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
 
@@ -24,6 +25,7 @@ import com.example.backend.entity.ProjectStep;
 import com.example.backend.entity.ProjectPhoto;
 import com.example.backend.project.dto.CreateProjectFromSchemeRequest;
 import com.example.backend.project.dto.CreateProjectRequest;
+import com.example.backend.project.dto.ProjectProgressSummary;
 import com.example.backend.project.dto.ProjectResponse;
 import com.example.backend.project.dto.ProjectStepRequest;
 import com.example.backend.project.dto.ProjectStepResponse;
@@ -32,8 +34,8 @@ import com.example.backend.project.dto.UpdateProjectRequest;
 import com.example.backend.repository.PaintRepository;
 import com.example.backend.repository.PaintingSchemeRepository;
 import com.example.backend.repository.PaintingSchemeStepRepository;
-import com.example.backend.repository.ProjectRepository;
 import com.example.backend.repository.ProjectPhotoRepository;
+import com.example.backend.repository.ProjectRepository;
 import com.example.backend.repository.ProjectStepRepository;
 
 @Service
@@ -72,8 +74,20 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public List<ProjectResponse> getProjects(UUID userId) {
-        return projectRepository.findAllByUserIdOrderByUpdatedAtDesc(userId).stream()
-                .map(this::toProjectResponse)
+        List<Project> projects = projectRepository.findAllByUserIdOrderByUpdatedAtDesc(userId);
+        Map<UUID, ProjectProgressSummary> summariesByProjectId = projectRepository
+                .findProgressSummariesByUserId(userId)
+                .stream()
+                .collect(Collectors.toMap(ProjectProgressSummary::projectId, summary -> summary));
+        return projects.stream()
+                .map(project -> {
+                    ProjectProgressSummary summary = summariesByProjectId.get(project.getId());
+                    return ProjectResponse.from(
+                            project,
+                            Math.toIntExact(summary.completedStepCount()),
+                            Math.toIntExact(summary.totalStepCount()),
+                            summary.lastStepCompletedAt());
+                })
                 .toList();
     }
 
