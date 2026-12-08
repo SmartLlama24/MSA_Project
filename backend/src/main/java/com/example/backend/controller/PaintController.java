@@ -25,8 +25,9 @@ public class PaintController {
     @GetMapping
     public List<PaintResponse> getPaints(
             @RequestParam(required = false) UUID brandId,
+            @RequestParam(required = false) UUID rangeId,
             @RequestParam(required = false) String search) {
-        return paintService.getPaints(brandId, search);
+        return paintService.getPaints(brandId, rangeId, search);
     }
 
     @GetMapping("/{id}")

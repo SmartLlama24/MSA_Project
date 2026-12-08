@@ -157,7 +157,7 @@ class UserPaintIntegrationTest extends TestJwtProperties {
     }
 
     private UUID firstPaintId() {
-        PaintResponse paint = paintService.getPaints(null, null).stream()
+        PaintResponse paint = paintService.getPaints(null, null, null).stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Paint catalog is empty."));
         return paint.id();

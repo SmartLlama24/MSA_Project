@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.backend.catalog.dto.PaintBrandSummary;
+import com.example.backend.catalog.dto.PaintRangeSummary;
 import com.example.backend.catalog.dto.PaintResponse;
 import com.example.backend.service.PaintService;
 
@@ -27,6 +28,7 @@ class PaintControllerTest {
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new PaintController(service)).build();
     private final UUID paintId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
     private final UUID brandId = UUID.fromString("123e4567-e89b-12d3-a456-426614174001");
+    private final UUID rangeId = UUID.fromString("123e4567-e89b-12d3-a456-426614174002");
 
     @BeforeEach
     void setUp() {
@@ -36,8 +38,9 @@ class PaintControllerTest {
                 "Base",
                 "#C1232A",
                 Instant.parse("2026-01-01T12:00:00Z"),
-                new PaintBrandSummary(brandId, "Citadel"));
-        when(service.getPaints(null, null)).thenReturn(List.of(paint));
+                new PaintBrandSummary(brandId, "Vallejo"),
+                new PaintRangeSummary(rangeId, "Game Color"));
+        when(service.getPaints(null, null, null)).thenReturn(List.of(paint));
         when(service.getPaintById(paintId)).thenReturn(paint);
         when(service.getPaintById(brandId))
                 .thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
@@ -52,20 +55,23 @@ class PaintControllerTest {
                 .andExpect(jsonPath("$[0].paintType").value("Base"))
                 .andExpect(jsonPath("$[0].hexColor").value("#C1232A"))
                 .andExpect(jsonPath("$[0].brand.id").value(brandId.toString()))
-                .andExpect(jsonPath("$[0].brand.name").value("Citadel"));
+                .andExpect(jsonPath("$[0].brand.name").value("Vallejo"))
+                .andExpect(jsonPath("$[0].range.id").value(rangeId.toString()))
+                .andExpect(jsonPath("$[0].range.name").value("Game Color"));
     }
 
     @Test
     void acceptsBrandAndSearchFilters() throws Exception {
-        when(service.getPaints(brandId, "red")).thenReturn(List.of());
+        when(service.getPaints(brandId, rangeId, "red")).thenReturn(List.of());
 
         mockMvc.perform(get("/api/paints")
                         .param("brandId", brandId.toString())
+                        .param("rangeId", rangeId.toString())
                         .param("search", "red"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
 
-        verify(service).getPaints(brandId, "red");
+        verify(service).getPaints(brandId, rangeId, "red");
     }
 
     @Test

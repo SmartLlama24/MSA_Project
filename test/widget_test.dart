@@ -20,6 +20,7 @@ import 'package:paint_app/features/projects/project_photo_repository.dart';
 import 'package:paint_app/features/projects/project_form_dialog.dart';
 import 'package:paint_app/features/projects/project_repository.dart';
 import 'package:paint_app/features/projects/projects_screen.dart';
+import 'package:paint_app/features/projects/step_paint_picker_dialog.dart';
 import 'package:paint_app/features/schemes/painting_scheme_details_screen.dart';
 import 'package:paint_app/features/schemes/painting_scheme_repository.dart';
 import 'package:paint_app/features/schemes/painting_schemes_screen.dart';
@@ -281,7 +282,13 @@ void main() {
   testWidgets('scheme details show paint ownership icons', (
     WidgetTester tester,
   ) async {
-    final paint = _testPaint('paint-1', 'Forest Green', '#24552D');
+    final paint = _testPaint(
+      'paint-1',
+      'Forest Green',
+      '#24552D',
+      brandName: 'Vallejo',
+      rangeName: 'Game Color',
+    );
     final scheme = PaintingScheme(
       id: 'scheme-status',
       name: 'Forest Guard',
@@ -322,6 +329,7 @@ void main() {
     expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.text('Vallejo · Game Color'), findsOneWidget);
     expect(find.text('Neither'), findsNothing);
   });
 
@@ -535,6 +543,17 @@ void main() {
 
     await tester.tap(find.text('Citadel'));
     await tester.pumpAndSettle();
+    expect(find.text('Paint ranges'), findsOneWidget);
+    expect(find.text('Citadel Colour'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is ColoredBox && widget.color == Colors.black,
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Citadel Colour'));
+    await tester.pumpAndSettle();
     expect(find.text('Mephiston Red'), findsOneWidget);
     expect(find.text('Leadbelcher'), findsOneWidget);
     expect(find.text('UNOWNED'), findsNWidgets(2));
@@ -543,6 +562,7 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Leadbelcher')).dy),
     );
     expect(repository.lastRequestedBrandId, 'citadel');
+    expect(repository.lastRequestedRangeId, 'citadel-colour');
 
     await tester.tap(find.text('Mephiston Red'));
     await tester.pumpAndSettle();
@@ -584,6 +604,161 @@ void main() {
     expect(find.text('Leadbelcher'), findsNothing);
   });
 
+  testWidgets(
+    'step paint selector filters by brand and range and searches all fields',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1000, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repository = _FakePaintRepository(
+        brands: const [
+          PaintBrand(id: 'citadel', name: 'Citadel'),
+          PaintBrand(id: 'vallejo', name: 'Vallejo'),
+        ],
+        paintsByBrand: const {
+          'citadel': [
+            CatalogPaint(
+              id: 'citadel-red',
+              name: 'Red',
+              brandId: 'citadel',
+              brandName: 'Citadel',
+              rangeId: 'citadel-range',
+              rangeName: 'Citadel Colour',
+            ),
+          ],
+          'vallejo': [
+            CatalogPaint(
+              id: 'game-black',
+              name: 'Black',
+              brandId: 'vallejo',
+              brandName: 'Vallejo',
+              rangeId: 'game-color',
+              rangeName: 'Game Color',
+            ),
+            CatalogPaint(
+              id: 'model-black',
+              name: 'Black',
+              brandId: 'vallejo',
+              brandName: 'Vallejo',
+              rangeId: 'model-color',
+              rangeName: 'Model Color',
+            ),
+            CatalogPaint(
+              id: 'game-blue',
+              name: 'Dark Blue',
+              brandId: 'vallejo',
+              brandName: 'Vallejo',
+              rangeId: 'game-color',
+              rangeName: 'Game Color',
+            ),
+          ],
+        },
+        rangesByBrand: const {
+          'citadel': [
+            PaintRange(
+              id: 'citadel-range',
+              brandId: 'citadel',
+              name: 'Citadel Colour',
+            ),
+          ],
+          'vallejo': [
+            PaintRange(
+              id: 'game-color',
+              brandId: 'vallejo',
+              name: 'Game Color',
+            ),
+            PaintRange(
+              id: 'model-color',
+              brandId: 'vallejo',
+              name: 'Model Color',
+            ),
+          ],
+        },
+      );
+      List<CatalogPaint>? savedPaints;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => StepPaintPickerDialog(
+                    stepTitle: 'Basecoat',
+                    selectedPaints: const [],
+                    paintRepository: repository,
+                    onSave: (paints) async => savedPaints = paints,
+                  ),
+                ),
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open picker'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Black'), findsNWidgets(2));
+      expect(find.text('Red'), findsOneWidget);
+      expect(find.text('Dark Blue'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Game Color');
+      await tester.pumpAndSettle();
+      expect(find.text('Dark Blue'), findsOneWidget);
+      expect(find.text('Model Color'), findsNothing);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Vallejo');
+      await tester.pumpAndSettle();
+      expect(find.text('Black'), findsNWidgets(2));
+      expect(find.text('Red'), findsNothing);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Vallejo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Red'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Game Color'));
+      await tester.pumpAndSettle();
+      expect(find.text('Black'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Citadel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Red'), findsOneWidget);
+      expect(find.text('Black'), findsNothing);
+      expect(find.widgetWithText(ChoiceChip, 'All ranges'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Vallejo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Game Color'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Black');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, 'Black'), findsOneWidget);
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Black'), findsNWidgets(2));
+      expect(find.text('Red'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Vallejo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Game Color'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Black');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, 'Black'), findsOneWidget);
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Black'));
+      await tester.tap(find.text('Save paints'));
+      await tester.pumpAndSettle();
+
+      expect(savedPaints!.map((paint) => paint.id), ['game-black']);
+    },
+  );
+
   testWidgets('shows empty state when brand catalog has no entries', (
     WidgetTester tester,
   ) async {
@@ -606,13 +781,18 @@ void main() {
         theme: AppTheme.dark,
         home: BrandPaintsScreen(
           brand: const PaintBrand(id: 'empty-brand', name: 'Empty Brand'),
+          range: const PaintRange(
+            id: 'empty-range',
+            brandId: 'empty-brand',
+            name: 'Empty Range',
+          ),
           repository: _FakePaintRepository(),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('No paints for Empty Brand'), findsOneWidget);
+    expect(find.text('No paints in Empty Range'), findsOneWidget);
   });
 
   testWidgets('sorts brand paints by visual HSV color order', (
@@ -660,6 +840,11 @@ void main() {
         theme: AppTheme.dark,
         home: BrandPaintsScreen(
           brand: const PaintBrand(id: 'test-brand', name: 'Test brand'),
+          range: const PaintRange(
+            id: 'test-range',
+            brandId: 'test-brand',
+            name: 'Test range',
+          ),
           repository: _FakePaintRepository(
             paintsByBrand: {'test-brand': paints},
           ),
@@ -1270,7 +1455,7 @@ void main() {
       'red',
     );
     expect(find.text('Mephiston Red'), findsOneWidget);
-    expect(find.text('Citadel'), findsOneWidget);
+    expect(find.text('Citadel · Citadel Colour'), findsOneWidget);
     expect(find.byTooltip('Unowned'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -1300,8 +1485,19 @@ void main() {
   });
 }
 
-CatalogPaint _testPaint(String id, String name, String? hexColor) =>
-    CatalogPaint(id: id, name: name, hexColor: hexColor);
+CatalogPaint _testPaint(
+  String id,
+  String name,
+  String? hexColor, {
+  String? brandName,
+  String? rangeName,
+}) => CatalogPaint(
+  id: id,
+  name: name,
+  hexColor: hexColor,
+  brandName: brandName,
+  rangeName: rangeName,
+);
 
 class _FakePaintingSchemeRepository implements PaintingSchemeRepository {
   _FakePaintingSchemeRepository({List<PaintingScheme>? schemes})
@@ -1724,6 +1920,7 @@ class _FakePaintRepository implements PaintRepository {
   _FakePaintRepository({
     List<PaintBrand>? brands,
     Map<String, List<CatalogPaint>>? paintsByBrand,
+    Map<String, List<PaintRange>>? rangesByBrand,
   }) : brands =
            brands ??
            const [
@@ -1738,11 +1935,14 @@ class _FakePaintRepository implements PaintRepository {
                color: Color(0xFFE6E3D7),
              ),
            ],
-       paintsByBrand = paintsByBrand ?? _defaultPaintsByBrand;
+       paintsByBrand = paintsByBrand ?? _defaultPaintsByBrand,
+       rangesByBrand = rangesByBrand ?? _defaultRangesByBrand;
 
   final List<PaintBrand> brands;
   final Map<String, List<CatalogPaint>> paintsByBrand;
+  final Map<String, List<PaintRange>> rangesByBrand;
   String? lastRequestedBrandId;
+  String? lastRequestedRangeId;
   final Map<String, PaintOwnershipStatus> statuses = {};
 
   static const _defaultPaintsByBrand = {
@@ -1750,16 +1950,32 @@ class _FakePaintRepository implements PaintRepository {
       CatalogPaint(
         id: 'red',
         name: 'Mephiston Red',
+        brandId: 'citadel',
         brandName: 'Citadel',
+        rangeId: 'citadel-colour',
+        rangeName: 'Citadel Colour',
         paintType: 'Base',
         hexColor: '#9E1B25',
       ),
       CatalogPaint(
         id: 'metal',
         name: 'Leadbelcher',
+        brandId: 'citadel',
         brandName: 'Citadel',
+        rangeId: 'citadel-colour',
+        rangeName: 'Citadel Colour',
         paintType: 'Base · Metallic',
         hexColor: '#727B7D',
+      ),
+    ],
+  };
+
+  static const _defaultRangesByBrand = {
+    'citadel': [
+      PaintRange(
+        id: 'citadel-colour',
+        brandId: 'citadel',
+        name: 'Citadel Colour',
       ),
     ],
   };
@@ -1772,15 +1988,21 @@ class _FakePaintRepository implements PaintRepository {
       brands.firstWhere((brand) => brand.id == brandId);
 
   @override
+  Future<List<PaintRange>> getPaintRangesForBrand(String brandId) async =>
+      rangesByBrand[brandId] ?? [];
+
+  @override
   Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands) async =>
       {};
 
   @override
   Future<List<CatalogPaint>> getPaintsForBrand(
     String brandId, {
+    String? rangeId,
     String? search,
   }) async {
     lastRequestedBrandId = brandId;
+    lastRequestedRangeId = rangeId;
     final paints = paintsByBrand[brandId] ?? [];
     return paints
         .where(
@@ -1804,6 +2026,7 @@ class _FakePaintRepository implements PaintRepository {
   @override
   Future<List<CatalogPaint>> getCatalogPaints({
     String? brandId,
+    String? rangeId,
     String? search,
   }) async {
     final paints = brandId == null

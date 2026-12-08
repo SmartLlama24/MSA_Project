@@ -27,40 +27,41 @@ class PaintServiceTest {
 
     @Test
     void getsAllPaintsWhenNoFiltersAreProvided() {
-        when(repository.findAllByOrderByNameAsc()).thenReturn(List.of(paint));
+        when(repository.findCatalogPaints(null, null, "")).thenReturn(List.of(paint));
 
-        List<PaintResponse> paints = service.getPaints(null, null);
+        List<PaintResponse> paints = service.getPaints(null, null, null);
 
         assertEquals(1, paints.size());
         assertEquals(paintId(), paints.get(0).id());
-        verify(repository).findAllByOrderByNameAsc();
+        verify(repository).findCatalogPaints(null, null, "");
     }
 
     @Test
-    void filtersByBrandAndNameWhenBothFiltersAreProvided() {
-        when(repository.searchCatalogPaintsByBrand(brandId, "red")).thenReturn(List.of());
+    void filtersByBrandRangeAndSearchTogether() {
+        UUID rangeId = UUID.fromString("123e4567-e89b-12d3-a456-426614174002");
+        when(repository.findCatalogPaints(brandId, rangeId, "red")).thenReturn(List.of());
 
-        service.getPaints(brandId, "  red  ");
+        service.getPaints(brandId, rangeId, "  red  ");
 
-        verify(repository).searchCatalogPaintsByBrand(brandId, "red");
+        verify(repository).findCatalogPaints(brandId, rangeId, "red");
     }
 
     @Test
     void filtersByNameWhenOnlySearchIsProvided() {
-        when(repository.searchCatalogPaints("red")).thenReturn(List.of());
+        when(repository.findCatalogPaints(null, null, "red")).thenReturn(List.of());
 
-        service.getPaints(null, "red");
+        service.getPaints(null, null, "red");
 
-        verify(repository).searchCatalogPaints("red");
+        verify(repository).findCatalogPaints(null, null, "red");
     }
 
     @Test
     void ignoresBlankSearchAndFiltersByBrand() {
-        when(repository.findAllByBrand_IdOrderByNameAsc(brandId)).thenReturn(List.of());
+        when(repository.findCatalogPaints(brandId, null, "")).thenReturn(List.of());
 
-        service.getPaints(brandId, "   ");
+        service.getPaints(brandId, null, "   ");
 
-        verify(repository).findAllByBrand_IdOrderByNameAsc(brandId);
+        verify(repository).findCatalogPaints(brandId, null, "");
     }
 
     @Test

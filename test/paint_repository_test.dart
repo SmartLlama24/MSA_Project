@@ -34,16 +34,31 @@ void main() {
     expect(logoUrls['brand-1'], 'https://api.example/brand-1');
   });
 
+  test('loads paint ranges for the selected brand from Spring', () async {
+    apiClient.listResponses['/api/paint-brands/brand-1/ranges'] = [
+      {'id': 'range-1', 'brandId': 'brand-1', 'name': 'Citadel Colour'},
+    ];
+
+    final ranges = await repository.getPaintRangesForBrand('brand-1');
+
+    expect(apiClient.lastListPath, '/api/paint-brands/brand-1/ranges');
+    expect(ranges.single.id, 'range-1');
+    expect(ranges.single.brandId, 'brand-1');
+    expect(ranges.single.name, 'Citadel Colour');
+  });
+
   test(
     'loads catalog paints and merges authenticated ownership status',
     () async {
       const search = 'red wash';
-      const catalogPath = '/api/paints?brandId=brand-1&search=red+wash';
+      const catalogPath =
+          '/api/paints?brandId=brand-1&rangeId=range-1&search=red+wash';
       apiClient.listResponses[catalogPath] = [_paintJson];
       apiClient.listResponses['/api/user/paints'] = [_userPaintJson];
 
       final paints = await repository.getPaintsForBrand(
         'brand-1',
+        rangeId: 'range-1',
         search: search,
       );
 
@@ -52,6 +67,8 @@ void main() {
       expect(apiClient.lastListAuthenticated, isTrue);
       expect(paints.single.name, 'Mephiston Red');
       expect(paints.single.brandName, 'Citadel');
+      expect(paints.single.rangeId, 'range-1');
+      expect(paints.single.rangeName, 'Game Color');
       expect(paints.single.userStatus, PaintOwnershipStatus.owned);
     },
   );
@@ -142,6 +159,7 @@ const _paintJson = {
   'paintType': 'Base',
   'hexColor': '#C1232A',
   'brand': {'id': 'brand-1', 'name': 'Citadel'},
+  'range': {'id': 'range-1', 'name': 'Game Color'},
 };
 
 const _userPaintJson = {

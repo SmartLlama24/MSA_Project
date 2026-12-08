@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
-import 'brand_paints_screen.dart';
+import 'brand_paint_ranges_screen.dart';
 import 'paint_repository.dart';
 
 class PaintsScreen extends StatefulWidget {
@@ -55,7 +55,7 @@ class _PaintsScreenState extends State<PaintsScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
-            BrandPaintsScreen(brand: brand, repository: _repository),
+            BrandPaintRangesScreen(brand: brand, repository: _repository),
       ),
     );
   }

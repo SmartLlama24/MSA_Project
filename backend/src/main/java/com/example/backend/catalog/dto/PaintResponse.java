@@ -11,15 +11,20 @@ public record PaintResponse(
         String paintType,
         String hexColor,
         Instant createdAt,
-        PaintBrandSummary brand) {
+        PaintBrandSummary brand,
+        PaintRangeSummary range) {
 
     public static PaintResponse from(Paint paint) {
+        var paintRange = paint.getPaintRange();
         return new PaintResponse(
                 paint.getId(),
                 paint.getName(),
                 paint.getPaintType(),
                 paint.getHexColor(),
                 paint.getCreatedAt(),
-                new PaintBrandSummary(paint.getBrand().getId(), paint.getBrand().getName()));
+                new PaintBrandSummary(paint.getBrand().getId(), paint.getBrand().getName()),
+                paintRange == null
+                        ? null
+                        : new PaintRangeSummary(paintRange.getId(), paintRange.getName()));
     }
 }

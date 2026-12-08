@@ -11,34 +11,23 @@ import com.example.backend.entity.Paint;
 
 public interface PaintRepository extends JpaRepository<Paint, UUID> {
 
-    List<Paint> findAllByOrderByNameAsc();
-
-    List<Paint> findAllByBrand_IdOrderByNameAsc(UUID brandId);
-
     @Query("""
             select paint
             from Paint paint
             join fetch paint.brand brand
-            where lower(paint.name) like lower(concat('%', :search, '%'))
-               or lower(paint.paintType) like lower(concat('%', :search, '%'))
-               or lower(brand.name) like lower(concat('%', :search, '%'))
-            order by paint.name
-            """)
-    List<Paint> searchCatalogPaints(@Param("search") String search);
-
-    @Query("""
-            select paint
-            from Paint paint
-            join fetch paint.brand brand
-            where brand.id = :brandId
+            left join paint.paintRange paintRange
+            where (:brandId is null or brand.id = :brandId)
+              and (:rangeId is null or paint.paintRange.id = :rangeId)
               and (
                   lower(paint.name) like lower(concat('%', :search, '%'))
                   or lower(paint.paintType) like lower(concat('%', :search, '%'))
                   or lower(brand.name) like lower(concat('%', :search, '%'))
+                  or lower(paintRange.name) like lower(concat('%', :search, '%'))
               )
             order by paint.name
             """)
-    List<Paint> searchCatalogPaintsByBrand(
+    List<Paint> findCatalogPaints(
             @Param("brandId") UUID brandId,
+            @Param("rangeId") UUID rangeId,
             @Param("search") String search);
 }

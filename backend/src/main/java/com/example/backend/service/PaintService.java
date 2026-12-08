@@ -20,20 +20,11 @@ public class PaintService {
         this.paintRepository = paintRepository;
     }
 
-    public List<PaintResponse> getPaints(UUID brandId, String search) {
+    public List<PaintResponse> getPaints(UUID brandId, UUID rangeId, String search) {
         boolean hasSearch = search != null && !search.isBlank();
-        String normalizedSearch = hasSearch ? search.trim() : null;
+        String normalizedSearch = hasSearch ? search.trim() : "";
 
-        List<Paint> paints;
-        if (brandId != null && hasSearch) {
-            paints = paintRepository.searchCatalogPaintsByBrand(brandId, normalizedSearch);
-        } else if (brandId != null) {
-            paints = paintRepository.findAllByBrand_IdOrderByNameAsc(brandId);
-        } else if (hasSearch) {
-            paints = paintRepository.searchCatalogPaints(normalizedSearch);
-        } else {
-            paints = paintRepository.findAllByOrderByNameAsc();
-        }
+        List<Paint> paints = paintRepository.findCatalogPaints(brandId, rangeId, normalizedSearch);
         return paints.stream().map(PaintResponse::from).toList();
     }
 

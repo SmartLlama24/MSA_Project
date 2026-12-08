@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 import '../app/app_theme.dart';
 import '../data/models.dart';
 
+String _paintSubtitle(CatalogPaint paint) {
+  final brand = paint.brandName?.trim();
+  final range = paint.rangeName?.trim();
+  return [
+    if (brand == null || brand.isEmpty) 'Unknown brand' else brand,
+    if (range != null && range.isNotEmpty) range,
+  ].join(' · ');
+}
+
 class PaintingStepPaints extends StatelessWidget {
   const PaintingStepPaints({
     super.key,
@@ -49,7 +58,7 @@ class PaintingStepPaints extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           leading: _PaintSwatch(paint: paint),
           title: Text(paint.name),
-          subtitle: Text(paint.brandName ?? 'Unknown brand'),
+          subtitle: Text(_paintSubtitle(paint)),
           trailing: Tooltip(
             message: switch (paint.userStatus) {
               PaintOwnershipStatus.owned => 'Owned',

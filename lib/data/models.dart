@@ -432,11 +432,32 @@ class PaintBrand {
   }
 }
 
+class PaintRange {
+  const PaintRange({
+    required this.id,
+    required this.brandId,
+    required this.name,
+  });
+
+  final String id;
+  final String brandId;
+  final String name;
+
+  factory PaintRange.fromMap(Map<String, dynamic> map) => PaintRange(
+    id: map['id'] as String,
+    brandId: map['brandId'] as String? ?? map['brand_id'] as String,
+    name: map['name'] as String,
+  );
+}
+
 class CatalogPaint {
   const CatalogPaint({
     required this.id,
     required this.name,
+    this.brandId,
     this.brandName,
+    this.rangeId,
+    this.rangeName,
     this.paintType,
     this.hexColor,
     this.userStatus = PaintOwnershipStatus.unowned,
@@ -444,7 +465,10 @@ class CatalogPaint {
 
   final String id;
   final String name;
+  final String? brandId;
   final String? brandName;
+  final String? rangeId;
+  final String? rangeName;
   final String? paintType;
   final String? hexColor;
   final PaintOwnershipStatus userStatus;
@@ -461,12 +485,23 @@ class CatalogPaint {
         map['status'] ??
         (statusRow is Map<String, dynamic> ? statusRow['status'] : null);
     final brandRow = map['brand'] ?? map['paint_brands'];
+    final rangeRow = map['range'] ?? map['paintRange'] ?? map['paint_range'];
 
     return CatalogPaint(
       id: map['id'] as String,
       name: map['name'] as String? ?? 'Unnamed paint',
+      brandId:
+          map['brandId'] as String? ??
+          map['brand_id'] as String? ??
+          (brandRow is Map<String, dynamic> ? brandRow['id'] as String? : null),
       brandName: brandRow is Map<String, dynamic>
           ? brandRow['name'] as String?
+          : null,
+      rangeId: rangeRow is Map<String, dynamic>
+          ? rangeRow['id'] as String?
+          : null,
+      rangeName: rangeRow is Map<String, dynamic>
+          ? rangeRow['name'] as String?
           : null,
       paintType: map['paintType'] as String? ?? map['paint_type'] as String?,
       hexColor: map['hexColor'] as String? ?? map['hex_color'] as String?,
@@ -477,7 +512,10 @@ class CatalogPaint {
   CatalogPaint withUserStatus(PaintOwnershipStatus status) => CatalogPaint(
     id: id,
     name: name,
+    brandId: brandId,
     brandName: brandName,
+    rangeId: rangeId,
+    rangeName: rangeName,
     paintType: paintType,
     hexColor: hexColor,
     userStatus: status,

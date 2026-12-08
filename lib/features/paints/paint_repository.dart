@@ -9,10 +9,13 @@ abstract interface class PaintRepository {
 
   Future<PaintBrand> getBrandDetails(String brandId);
 
+  Future<List<PaintRange>> getPaintRangesForBrand(String brandId);
+
   Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands);
 
   Future<List<CatalogPaint>> getPaintsForBrand(
     String brandId, {
+    String? rangeId,
     String? search,
   });
 
@@ -20,6 +23,7 @@ abstract interface class PaintRepository {
 
   Future<List<CatalogPaint>> getCatalogPaints({
     String? brandId,
+    String? rangeId,
     String? search,
   });
 
@@ -78,15 +82,28 @@ class BackendPaintRepository implements PaintRepository {
   }
 
   @override
+  Future<List<PaintRange>> getPaintRangesForBrand(String brandId) async {
+    final rows = await _apiClient.getListJson(
+      '/api/paint-brands/$brandId/ranges',
+    );
+    return rows.map(PaintRange.fromMap).toList();
+  }
+
+  @override
   Future<Map<String, String>> getBrandLogoUrls(List<PaintBrand> brands) =>
       _brandLogoProvider.getBrandLogoUrls(brands);
 
   @override
   Future<List<CatalogPaint>> getPaintsForBrand(
     String brandId, {
+    String? rangeId,
     String? search,
   }) async {
-    final paints = await getCatalogPaints(brandId: brandId, search: search);
+    final paints = await getCatalogPaints(
+      brandId: brandId,
+      rangeId: rangeId,
+      search: search,
+    );
     if (paints.isEmpty) return paints;
     final statuses = await getPaintStatuses(
       paints.map((paint) => paint.id).toSet(),
@@ -109,11 +126,15 @@ class BackendPaintRepository implements PaintRepository {
   @override
   Future<List<CatalogPaint>> getCatalogPaints({
     String? brandId,
+    String? rangeId,
     String? search,
   }) async {
     final queryParameters = <String>[];
     if (brandId != null) {
       queryParameters.add('brandId=${Uri.encodeQueryComponent(brandId)}');
+    }
+    if (rangeId != null) {
+      queryParameters.add('rangeId=${Uri.encodeQueryComponent(rangeId)}');
     }
     final normalizedSearch = search?.trim();
     if (normalizedSearch != null && normalizedSearch.isNotEmpty) {

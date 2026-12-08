@@ -23,6 +23,10 @@ public class Paint {
     @JoinColumn(name = "brand_id", nullable = false)
     private PaintBrand brand;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "range_id")
+    private PaintRange paintRange;
+
     @Column(name = "name", nullable = false, columnDefinition = "text")
     private String name;
 
@@ -44,6 +48,10 @@ public class Paint {
 
     public PaintBrand getBrand() {
         return brand;
+    }
+
+    public PaintRange getPaintRange() {
+        return paintRange;
     }
 
     public String getName() {
