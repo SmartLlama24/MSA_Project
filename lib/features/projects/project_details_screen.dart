@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../widgets/authenticated_image.dart';
 import '../../widgets/painting_step_paints.dart';
 import '../paints/paint_repository.dart';
+import '../paints/paint_status_sheet.dart';
 import 'project_form_dialog.dart';
 import 'project_photo_repository.dart';
 import 'project_photo_viewer.dart';
@@ -83,6 +84,24 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     try {
       final project = await widget.repository.getProject(projectId);
       final steps = await widget.repository.getProjectSteps(projectId);
+      final paintIds = steps
+          .expand((step) => step.paints)
+          .map((paint) => paint.id)
+          .toSet();
+      final statuses = await widget.paintRepository.getPaintStatuses(paintIds);
+      final stepsWithStatuses = steps
+          .map(
+            (step) => step.copyWith(
+              paints: step.paints
+                  .map(
+                    (paint) => paint.withUserStatus(
+                      statuses[paint.id] ?? PaintOwnershipStatus.unowned,
+                    ),
+                  )
+                  .toList(),
+            ),
+          )
+          .toList();
       var photos = <ProjectPhoto>[];
       String? photoError;
       if (widget.photoRepository != null) {
@@ -95,7 +114,8 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
       if (!mounted) return;
       setState(() {
         _project = project;
-        _steps = [...steps]..sort((a, b) => a.stepOrder.compareTo(b.stepOrder));
+        _steps = [...stepsWithStatuses]
+          ..sort((a, b) => a.stepOrder.compareTo(b.stepOrder));
         _photos = photos;
         _photoError = photoError;
         _isLoading = false;
@@ -262,6 +282,35 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     if (saved == true) await _loadProject();
   }
 
+  Future<void> _changePaintStatus(
+    CatalogPaint paint,
+    PaintOwnershipStatus status,
+  ) async {
+    await widget.paintRepository.setPaintStatus(paint.id, status);
+    if (!mounted) return;
+    setState(() {
+      _steps = _steps
+          .map(
+            (step) => step.copyWith(
+              paints: step.paints
+                  .map(
+                    (linkedPaint) => linkedPaint.id == paint.id
+                        ? linkedPaint.withUserStatus(status)
+                        : linkedPaint,
+                  )
+                  .toList(),
+            ),
+          )
+          .toList();
+    });
+  }
+
+  Future<void> _openPaintStatus(CatalogPaint paint) => showPaintStatusSheet(
+    context: context,
+    paint: paint,
+    onSave: (status) => _changePaintStatus(paint, status),
+  );
+
   Future<void> _choosePhotos({String? projectStepId}) async {
     if (widget.photoRepository == null) {
       _showError('Photo management is unavailable right now.');
@@ -362,10 +411,8 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
 
   Future<void> _openPhoto(ProjectPhoto photo) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ProjectPhotoViewer(
-        photo: photo,
-        loadImageBytes: _loadPhotoBytes,
-      ),
+      builder: (_) =>
+          ProjectPhotoViewer(photo: photo, loadImageBytes: _loadPhotoBytes),
     ),
   );
 
@@ -511,6 +558,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                                 _toggleStep(step, isCompleted),
                             isUpdating: _updatingSteps.contains(step.id),
                             onManagePaints: () => _manageStepPaints(step),
+                            onTapPaint: _openPaintStatus,
                             photos: _photos
                                 .where(
                                   (photo) => photo.projectStepId == step.id,
@@ -977,6 +1025,7 @@ class _StepCard extends StatelessWidget {
     required this.onToggleCompleted,
     required this.isUpdating,
     required this.onManagePaints,
+    required this.onTapPaint,
     required this.photos,
     required this.isUploadingPhotos,
     required this.onAddPhoto,
@@ -993,6 +1042,7 @@ class _StepCard extends StatelessWidget {
   final ValueChanged<bool> onToggleCompleted;
   final bool isUpdating;
   final VoidCallback onManagePaints;
+  final ValueChanged<CatalogPaint> onTapPaint;
   final List<ProjectPhoto> photos;
   final bool isUploadingPhotos;
   final VoidCallback onAddPhoto;
@@ -1205,7 +1255,11 @@ class _StepCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Divider(height: 1),
           ),
-          PaintingStepPaints(paints: step.paints, onEdit: onManagePaints),
+          PaintingStepPaints(
+            paints: step.paints,
+            onEdit: onManagePaints,
+            onTapPaint: onTapPaint,
+          ),
         ],
       ),
     ),

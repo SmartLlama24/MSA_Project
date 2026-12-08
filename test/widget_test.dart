@@ -311,13 +311,14 @@ void main() {
         ),
       ],
     );
+    final paintRepository = _FakePaintRepository();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
         home: PaintingSchemeDetailsScreen(
           scheme: scheme,
           repository: _FakePaintingSchemeRepository(schemes: [scheme]),
-          paintRepository: _FakePaintRepository(),
+          paintRepository: paintRepository,
         ),
       ),
     );
@@ -331,6 +332,18 @@ void main() {
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
     expect(find.text('Vallejo · Game Color'), findsOneWidget);
     expect(find.text('Neither'), findsNothing);
+
+    await tester.ensureVisible(find.text('Highlight'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Highlight'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your status'), findsOneWidget);
+    await tester.tap(find.text('Wanted').last);
+    await tester.pumpAndSettle();
+
+    expect(paintRepository.statuses['paint-3'], PaintOwnershipStatus.wanted);
+    expect(find.text('Highlight'), findsOneWidget);
+    expect(find.byTooltip('Wanted'), findsNWidgets(2));
   });
 
   testWidgets('new scheme steps append after existing steps', (
@@ -1458,6 +1471,44 @@ void main() {
     expect(find.text('Citadel · Citadel Colour'), findsOneWidget);
     expect(find.byTooltip('Unowned'), findsOneWidget);
 
+    await tester.tap(find.text('Mephiston Red').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Your status'), findsOneWidget);
+    await tester.tap(find.text('Unowned').last);
+    await tester.pumpAndSettle();
+    expect(paints.statuses.containsKey('red'), isFalse);
+    expect(find.byTooltip('Unowned'), findsOneWidget);
+    expect(
+      (await repository.getProjectSteps('project-steps'))
+          .first
+          .paints
+          .single
+          .id,
+      'red',
+    );
+
+    await tester.tap(find.text('Mephiston Red').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wanted').last);
+    await tester.pumpAndSettle();
+    expect(paints.statuses['red'], PaintOwnershipStatus.wanted);
+    expect(find.byTooltip('Wanted'), findsOneWidget);
+
+    await tester.tap(find.text('Mephiston Red').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Owned').last);
+    await tester.pumpAndSettle();
+    expect(paints.statuses['red'], PaintOwnershipStatus.owned);
+    expect(find.byTooltip('Owned'), findsOneWidget);
+    expect(
+      (await repository.getProjectSteps('project-steps'))
+          .first
+          .paints
+          .single
+          .id,
+      'red',
+    );
+
     await tester.pumpWidget(const SizedBox());
     await pumpDetails();
     expect(find.text('1/2'), findsOneWidget);
@@ -1465,6 +1516,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Checkbox>(find.byType(Checkbox).first).value, isTrue);
     expect(find.text('Mephiston Red'), findsOneWidget);
+    expect(find.byTooltip('Owned'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();

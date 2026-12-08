@@ -17,10 +17,12 @@ class PaintingStepPaints extends StatelessWidget {
     super.key,
     required this.paints,
     required this.onEdit,
+    required this.onTapPaint,
   });
 
   final List<CatalogPaint> paints;
   final VoidCallback onEdit;
+  final ValueChanged<CatalogPaint> onTapPaint;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -56,33 +58,54 @@ class PaintingStepPaints extends StatelessWidget {
         ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
+          onTap: () => onTapPaint(paint),
           leading: _PaintSwatch(paint: paint),
           title: Text(paint.name),
           subtitle: Text(_paintSubtitle(paint)),
           trailing: Tooltip(
-            message: switch (paint.userStatus) {
-              PaintOwnershipStatus.owned => 'Owned',
-              PaintOwnershipStatus.wanted => 'Wanted',
-              PaintOwnershipStatus.unowned => 'Unowned',
-            },
-            child: Icon(
-              switch (paint.userStatus) {
-                PaintOwnershipStatus.owned => Icons.check_circle_outline,
-                PaintOwnershipStatus.wanted => Icons.bookmark,
-                PaintOwnershipStatus.unowned => Icons.error_outline,
-              },
-              color: switch (paint.userStatus) {
-                PaintOwnershipStatus.owned => const Color(0xFF70C98B),
-                PaintOwnershipStatus.wanted => const Color(0xFFE2B85C),
-                PaintOwnershipStatus.unowned => const Color(0xFFE07171),
-              },
-              size: 20,
+            message: _statusLabel(paint.userStatus),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _statusLabel(paint.userStatus),
+                  style: TextStyle(
+                    color: _statusColor(paint.userStatus),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  _statusIcon(paint.userStatus),
+                  color: _statusColor(paint.userStatus),
+                  size: 20,
+                ),
+              ],
             ),
           ),
         ),
     ],
   );
 }
+
+String _statusLabel(PaintOwnershipStatus status) => switch (status) {
+  PaintOwnershipStatus.owned => 'Owned',
+  PaintOwnershipStatus.wanted => 'Wanted',
+  PaintOwnershipStatus.unowned => 'Unowned',
+};
+
+IconData _statusIcon(PaintOwnershipStatus status) => switch (status) {
+  PaintOwnershipStatus.owned => Icons.check_circle_outline,
+  PaintOwnershipStatus.wanted => Icons.bookmark,
+  PaintOwnershipStatus.unowned => Icons.error_outline,
+};
+
+Color _statusColor(PaintOwnershipStatus status) => switch (status) {
+  PaintOwnershipStatus.owned => const Color(0xFF70C98B),
+  PaintOwnershipStatus.wanted => const Color(0xFFE2B85C),
+  PaintOwnershipStatus.unowned => const Color(0xFFE07171),
+};
 
 class _PaintSwatch extends StatelessWidget {
   const _PaintSwatch({required this.paint});

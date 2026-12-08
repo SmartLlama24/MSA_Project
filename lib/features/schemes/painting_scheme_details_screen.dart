@@ -5,6 +5,7 @@ import '../../data/models.dart';
 import '../../widgets/authenticated_image.dart';
 import '../../widgets/painting_step_paints.dart';
 import '../paints/paint_repository.dart';
+import '../paints/paint_status_sheet.dart';
 import '../projects/step_paint_picker_dialog.dart';
 import 'painting_scheme_repository.dart';
 import 'scheme_step_form_dialog.dart';
@@ -103,6 +104,42 @@ class _PaintingSchemeDetailsScreenState
     );
     if (mounted) await _load();
   }
+
+  Future<void> _changePaintStatus(
+    CatalogPaint paint,
+    PaintOwnershipStatus status,
+  ) async {
+    await widget.paintRepository.setPaintStatus(paint.id, status);
+    if (!mounted) return;
+    setState(() {
+      _scheme = _scheme.copyWith(
+        steps: _scheme.steps
+            .map(
+              (step) => PaintingSchemeStep(
+                id: step.id,
+                schemeId: step.schemeId,
+                stepOrder: step.stepOrder,
+                title: step.title,
+                description: step.description,
+                paints: step.paints
+                    .map(
+                      (linkedPaint) => linkedPaint.id == paint.id
+                          ? linkedPaint.withUserStatus(status)
+                          : linkedPaint,
+                    )
+                    .toList(),
+              ),
+            )
+            .toList(),
+      );
+    });
+  }
+
+  Future<void> _openPaintStatus(CatalogPaint paint) => showPaintStatusSheet(
+    context: context,
+    paint: paint,
+    onSave: (status) => _changePaintStatus(paint, status),
+  );
 
   Future<void> _deleteStep(PaintingSchemeStep step) async {
     final confirm = await showDialog<bool>(
@@ -252,7 +289,7 @@ class _PaintingSchemeDetailsScreenState
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Drag to reorder. Paint ownership is shown for reference only.',
+                  'Drag to reorder. Tap a paint to change your ownership status.',
                   style: TextStyle(color: context.appPalette.mutedText),
                 ),
               ],
@@ -278,6 +315,7 @@ class _PaintingSchemeDetailsScreenState
                 onEdit: () => _editStep(step),
                 onDelete: () => _deleteStep(step),
                 onEditPaints: () => _editPaints(step),
+                onTapPaint: _openPaintStatus,
               );
             },
           ),
@@ -310,6 +348,7 @@ class _SchemeStepCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onEditPaints,
+    required this.onTapPaint,
   });
 
   final PaintingSchemeStep step;
@@ -318,6 +357,7 @@ class _SchemeStepCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onEditPaints;
+  final ValueChanged<CatalogPaint> onTapPaint;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -369,7 +409,11 @@ class _SchemeStepCard extends StatelessWidget {
             Text(step.description),
           ],
           const SizedBox(height: 12),
-          PaintingStepPaints(paints: step.paints, onEdit: onEditPaints),
+          PaintingStepPaints(
+            paints: step.paints,
+            onEdit: onEditPaints,
+            onTapPaint: onTapPaint,
+          ),
         ],
       ),
     ),

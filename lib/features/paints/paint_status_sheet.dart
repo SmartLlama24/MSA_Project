@@ -4,6 +4,22 @@ import '../../app/app_theme.dart';
 import '../../data/models.dart';
 import 'paint_repository.dart';
 
+Future<void> showPaintStatusSheet({
+  required BuildContext context,
+  required CatalogPaint paint,
+  required Future<void> Function(PaintOwnershipStatus status) onSave,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: context.appPalette.background,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => PaintStatusSheet(paint: paint, onSave: onSave),
+  );
+}
+
 class PaintStatusSheet extends StatefulWidget {
   const PaintStatusSheet({
     super.key,

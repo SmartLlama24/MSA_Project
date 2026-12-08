@@ -81,17 +81,10 @@ class _BrandPaintsScreenState extends State<BrandPaintsScreen> {
   }
 
   Future<void> _openPaintStatus(CatalogPaint paint) {
-    return showModalBottomSheet<void>(
+    return showPaintStatusSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: context.appPalette.background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => PaintStatusSheet(
-        paint: paint,
-        onSave: (status) => _changeStatus(paint, status),
-      ),
+      paint: paint,
+      onSave: (status) => _changeStatus(paint, status),
     );
   }
 
