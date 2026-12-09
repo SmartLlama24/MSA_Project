@@ -51,6 +51,7 @@ class _AppNavigationState extends State<AppNavigation> {
   late final ProjectPhotoRepository _photoRepository;
   final _homeKey = GlobalKey<HomeScreenState>();
   final _projectsKey = GlobalKey<ProjectsScreenState>();
+  final _profileKey = GlobalKey<ProfileScreenState>();
   late final PaintingSchemeRepository _schemeRepository;
   late final SchemePreviewPicker _schemePreviewPicker;
 
@@ -81,6 +82,7 @@ class _AppNavigationState extends State<AppNavigation> {
 
   void _selectTab(int index) {
     setState(() => _selectedIndex = index);
+    if (index == 4) _profileKey.currentState?.loadStats();
   }
 
   void _openCreateProject() {
@@ -129,7 +131,10 @@ class _AppNavigationState extends State<AppNavigation> {
         previewPicker: _schemePreviewPicker,
       ),
       ProfileScreen(
+        key: _profileKey,
         email: widget.email,
+        projectRepository: _projectRepository,
+        paintRepository: _paintRepository,
         onLogout: widget.onLogout,
         selectedTheme: widget.selectedTheme,
         onThemeChanged: widget.onThemeChanged ?? (_) async {},

@@ -476,10 +476,13 @@ class _ProjectArtwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photoUrl = project.coverImagePath;
+    final iconColor = context.isDarkTheme
+        ? context.appPalette.accent
+        : Colors.white.withValues(alpha: 0.82);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: project.colors,
+          colors: context.projectArtworkColors(project.colors),
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -489,7 +492,7 @@ class _ProjectArtwork extends StatelessWidget {
               child: Icon(
                 project.icon,
                 size: 64,
-                color: Colors.white.withValues(alpha: 0.82),
+                color: iconColor,
               ),
             )
           : AuthenticatedImage(
@@ -500,7 +503,7 @@ class _ProjectArtwork extends StatelessWidget {
                 child: Icon(
                   project.icon,
                   size: 64,
-                  color: Colors.white.withValues(alpha: 0.82),
+                  color: iconColor,
                 ),
               ),
             ),

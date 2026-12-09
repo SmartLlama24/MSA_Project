@@ -18,9 +18,9 @@ class ProjectPhotoViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
+    backgroundColor: context.photoViewerBackground,
     appBar: AppBar(
-      backgroundColor: Colors.black,
+      backgroundColor: context.photoViewerBackground,
       title: Text(photo.createdAt.toLocal().toString().split('.').first),
     ),
     body: Center(
@@ -28,7 +28,13 @@ class ProjectPhotoViewer extends StatelessWidget {
         minScale: 0.8,
         maxScale: 5,
         child: photo.imageUrl == null
-            ? const Icon(Icons.broken_image_outlined, color: Colors.white, size: 56)
+            ? Icon(
+                Icons.broken_image_outlined,
+                color: context.isDarkTheme
+                    ? context.appPalette.mutedText
+                    : Colors.white,
+                size: 56,
+              )
             : AuthenticatedImage(
           path: photo.imageUrl!,
           loadBytes: loadImageBytes,

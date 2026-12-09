@@ -441,7 +441,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: const Text('Delete'),
           ),
@@ -735,7 +735,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: const Text('Delete'),
           ),
@@ -753,7 +753,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: _project.colors,
+            colors: context.projectArtworkColors(_project.colors),
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -769,12 +769,26 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error) {
                   return Center(
-                    child: Icon(_project.icon, color: Colors.white, size: 60),
+                    child: Icon(
+                      _project.icon,
+                      color: context.isDarkTheme
+                          ? context.appPalette.accent
+                          : Colors.white,
+                      size: 60,
+                    ),
                   );
                 },
               )
             else
-              Center(child: Icon(_project.icon, color: Colors.white, size: 60)),
+              Center(
+                child: Icon(
+                  _project.icon,
+                  color: context.isDarkTheme
+                      ? context.appPalette.accent
+                      : Colors.white,
+                  size: 60,
+                ),
+              ),
             if (_coverPhoto != null)
               Align(
                 alignment: Alignment.bottomRight,
@@ -782,7 +796,9 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                   padding: const EdgeInsets.all(10),
                   child: Icon(
                     Icons.star,
-                    color: Colors.amber.shade300,
+                    color: context.isDarkTheme
+                        ? context.appPalette.secondaryAccent
+                        : Colors.amber.shade300,
                     size: 28,
                   ),
                 ),
@@ -925,12 +941,18 @@ class _ProjectPhotoTile extends StatelessWidget {
           left: 3,
           bottom: 3,
           child: isCover
-              ? const Tooltip(
+              ? Tooltip(
                   message: 'Project cover',
                   child: CircleAvatar(
                     radius: 15,
                     backgroundColor: Colors.black54,
-                    child: Icon(Icons.star, color: Colors.amber, size: 18),
+                    child: Icon(
+                      Icons.star,
+                      color: context.isDarkTheme
+                          ? context.appPalette.secondaryAccent
+                          : Colors.amber,
+                      size: 18,
+                    ),
                   ),
                 )
               : IconButton(

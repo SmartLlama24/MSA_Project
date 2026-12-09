@@ -15,6 +15,7 @@ import 'package:paint_app/features/auth/auth_service.dart';
 import 'package:paint_app/features/paints/brand_paints_screen.dart';
 import 'package:paint_app/features/paints/paint_repository.dart';
 import 'package:paint_app/features/paints/paints_screen.dart';
+import 'package:paint_app/features/profile/profile_screen.dart';
 import 'package:paint_app/features/projects/project_details_screen.dart';
 import 'package:paint_app/features/projects/project_photo_repository.dart';
 import 'package:paint_app/features/projects/project_form_dialog.dart';
@@ -142,6 +143,57 @@ void main() {
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('painter@example.com'), findsOneWidget);
+    expect(find.text('Painting preferences'), findsNothing);
+    expect(find.text('Notifications'), findsNothing);
+    expect(find.text('About Paintbench'), findsNothing);
+  });
+
+  testWidgets('profile shows current user project and owned paint counts', (
+    WidgetTester tester,
+  ) async {
+    var projectIndex = 0;
+    final projects = [
+      for (final status in [
+        ProjectStatus.completed,
+        ProjectStatus.completed,
+        ProjectStatus.inProgress,
+        ProjectStatus.planned,
+      ])
+        PaintingProject(
+          id: 'profile-${projectIndex++}',
+          name: 'Profile project',
+          subject: 'Miniature',
+          progress: 0,
+          status: status,
+          icon: Icons.brush,
+          colors: const [Colors.blue, Colors.black],
+        ),
+    ];
+    final paintRepository = _FakePaintRepository();
+    paintRepository.statuses['red'] = PaintOwnershipStatus.owned;
+    paintRepository.statuses['metal'] = PaintOwnershipStatus.owned;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: ProfileScreen(
+            email: 'painter@example.com',
+            projectRepository: _FakeProjectRepository(projects: projects),
+            paintRepository: paintRepository,
+            onLogout: () async {},
+            onThemeChanged: (_) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Finished'), findsOneWidget);
+    expect(find.text('In progress'), findsOneWidget);
+    expect(find.text('Paints owned'), findsOneWidget);
+    expect(find.text('2'), findsNWidgets(2));
+    expect(find.text('1'), findsOneWidget);
   });
 
   testWidgets('home create action opens the project creation form', (
@@ -329,7 +381,7 @@ void main() {
     expect(find.byTooltip('Unowned'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
     expect(find.text('Vallejo · Game Color'), findsOneWidget);
     expect(find.text('Neither'), findsNothing);
 
@@ -560,7 +612,8 @@ void main() {
     expect(find.text('Citadel Colour'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is ColoredBox && widget.color == Colors.black,
+        (widget) =>
+            widget is ColoredBox && widget.color == AppTheme.elevatedSurface,
       ),
       findsOneWidget,
     );

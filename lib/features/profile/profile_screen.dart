@@ -2,32 +2,48 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../data/models.dart';
-import '../../data/sample_data.dart';
 import '../../services/api_client.dart';
 import '../../services/secure_token_storage.dart';
 import '../auth/auth_error_message.dart';
+import '../paints/paint_repository.dart';
+import '../projects/project_repository.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.email,
+    required this.projectRepository,
+    required this.paintRepository,
     required this.onLogout,
     this.selectedTheme = PaintbenchTheme.darkGold,
     required this.onThemeChanged,
   });
 
   final String email;
+  final ProjectRepository projectRepository;
+  final PaintRepository paintRepository;
   final Future<void> Function() onLogout;
   final PaintbenchTheme selectedTheme;
   final Future<void> Function(PaintbenchTheme theme) onThemeChanged;
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ProfileScreenState createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class ProfileScreenState extends State<ProfileScreen> {
   bool _isLoggingOut = false;
+  bool _isLoadingStats = false;
+  int? _completedProjects;
+  int? _inProgressProjects;
+  int? _ownedPaints;
+  String? _statsError;
   late PaintbenchTheme _selectedTheme = widget.selectedTheme;
+
+  @override
+  void initState() {
+    super.initState();
+    loadStats();
+  }
 
   @override
   void didUpdateWidget(covariant ProfileScreen oldWidget) {
@@ -35,6 +51,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (widget.selectedTheme != oldWidget.selectedTheme) {
       _selectedTheme = widget.selectedTheme;
     }
+    if (widget.projectRepository != oldWidget.projectRepository ||
+        widget.paintRepository != oldWidget.paintRepository) {
+      loadStats();
+    }
+  }
+
+  Future<void> loadStats() async {
+    if (_isLoadingStats) return;
+    setState(() {
+      _isLoadingStats = true;
+      _completedProjects = null;
+      _inProgressProjects = null;
+      _ownedPaints = null;
+      _statsError = null;
+    });
+    try {
+      final projectsFuture = widget.projectRepository.getProjects();
+      final ownedPaintsFuture = widget.paintRepository.getUserPaints(
+        status: PaintOwnershipStatus.owned,
+      );
+      final projects = await projectsFuture;
+      final ownedPaints = await ownedPaintsFuture;
+      if (!mounted) return;
+      setState(() {
+        _completedProjects = projects
+            .where((project) => project.status == ProjectStatus.completed)
+            .length;
+        _inProgressProjects = projects
+            .where((project) => project.status == ProjectStatus.inProgress)
+            .length;
+        _ownedPaints = ownedPaints
+            .where((paint) => paint.userStatus == PaintOwnershipStatus.owned)
+            .length;
+      });
+    } on ApiException catch (error) {
+      _setStatsError(projectErrorMessage(error));
+    } on StateError catch (error) {
+      _setStatsError(paintRepositoryErrorMessage(error));
+    } on FormatException catch (error) {
+      _setStatsError(
+        'The server returned invalid profile data: ${error.message}',
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingStats = false);
+    }
+  }
+
+  void _setStatsError(String message) {
+    if (!mounted) return;
+    setState(() => _statsError = message);
   }
 
   Future<void> _logout() async {
@@ -73,13 +139,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final completed = sampleProjects
-        .where((project) => project.progress == 1)
-        .length;
-    final paintCount = samplePaints
-        .where((paint) => paint.status == PaintStatus.owned)
-        .length;
-
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
@@ -122,14 +181,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 22),
                 Row(
                   children: [
-                    _ProfileStat(value: '$completed', label: 'Finished'),
                     _ProfileStat(
-                      value: '${sampleProjects.length}',
-                      label: 'Projects',
+                      value: _formatStat(_completedProjects),
+                      label: 'Finished',
                     ),
-                    _ProfileStat(value: '$paintCount', label: 'Paints owned'),
+                    _ProfileStat(
+                      value: _formatStat(_inProgressProjects),
+                      label: 'In progress',
+                    ),
+                    _ProfileStat(
+                      value: _formatStat(_ownedPaints),
+                      label: 'Paints owned',
+                    ),
                   ],
                 ),
+                if (_statsError != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _statsError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: context.appPalette.mutedText),
+                  ),
+                  TextButton(
+                    onPressed: _isLoadingStats ? null : loadStats,
+                    child: const Text('Retry'),
+                  ),
+                ] else if (_isLoadingStats) ...[
+                  const SizedBox(height: 12),
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ],
               ],
             ),
           ),
@@ -145,21 +229,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => _selectTheme(theme),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text('Workspace', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 10),
-          const _ProfileOption(
-            icon: Icons.brush_outlined,
-            label: 'Painting preferences',
-          ),
-          const _ProfileOption(
-            icon: Icons.notifications_none,
-            label: 'Notifications',
-          ),
-          const _ProfileOption(
-            icon: Icons.info_outline,
-            label: 'About Paintbench',
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
@@ -197,6 +266,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
+  String _formatStat(int? value) => value?.toString() ?? '—';
 }
 
 class _ProfileStat extends StatelessWidget {
@@ -226,28 +297,6 @@ class _ProfileStat extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ProfileOption extends StatelessWidget {
-  const _ProfileOption({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-      leading: Icon(icon, color: context.appPalette.accent),
-      title: Text(label),
-      trailing: Icon(Icons.chevron_right, color: context.appPalette.mutedText),
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$label will be available in a future step.')),
-        );
-      },
     );
   }
 }

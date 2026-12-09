@@ -290,11 +290,17 @@ class _PaintTile extends StatelessWidget {
       if (hex != null && parsePaintColor(hex) != null) hex.toUpperCase(),
     ];
 
-    final statusColor = switch (paint.userStatus) {
-      PaintOwnershipStatus.owned => context.appPalette.accent,
-      PaintOwnershipStatus.wanted => const Color(0xFFB7A58B),
-      PaintOwnershipStatus.unowned => context.appPalette.mutedText,
-    };
+    final statusColor = context.isDarkTheme
+        ? switch (paint.userStatus) {
+            PaintOwnershipStatus.owned => context.appPalette.success,
+            PaintOwnershipStatus.wanted => context.appPalette.secondaryAccent,
+            PaintOwnershipStatus.unowned => context.appPalette.mutedText,
+          }
+        : switch (paint.userStatus) {
+            PaintOwnershipStatus.owned => context.appPalette.accent,
+            PaintOwnershipStatus.wanted => const Color(0xFFB7A58B),
+            PaintOwnershipStatus.unowned => context.appPalette.mutedText,
+          };
 
     return Material(
       color: context.appPalette.surface,

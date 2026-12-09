@@ -12,7 +12,9 @@ Future<void> showPaintStatusSheet({
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: context.appPalette.background,
+    backgroundColor: context.isDarkTheme
+        ? context.appPalette.surface
+        : context.appPalette.background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -147,19 +149,35 @@ class _PaintStatusSheetState extends State<PaintStatusSheet> {
   }
 
   Widget _statusChip(PaintOwnershipStatus status, String label) {
+    final statusColor = switch (status) {
+      PaintOwnershipStatus.owned => context.appPalette.success,
+      PaintOwnershipStatus.wanted => context.appPalette.secondaryAccent,
+      PaintOwnershipStatus.unowned => context.appPalette.mutedText,
+    };
+    final selectedColor = context.isDarkTheme
+        ? statusColor.withValues(alpha: 0.2)
+        : context.appPalette.accent;
     return ChoiceChip(
       label: Text(label),
       selected: _status == status,
       onSelected: _isSaving ? null : (_) => _save(status),
-      selectedColor: context.appPalette.accent,
+      selectedColor: selectedColor,
       backgroundColor: context.appPalette.surface,
       labelStyle: TextStyle(
         color: _status == status
-            ? context.appPalette.onAccent
+            ? context.isDarkTheme
+                  ? statusColor
+                  : context.appPalette.onAccent
             : context.appPalette.mutedText,
         fontWeight: FontWeight.w600,
       ),
-      side: BorderSide.none,
+      side: context.isDarkTheme
+          ? BorderSide(
+              color: _status == status
+                  ? statusColor.withValues(alpha: 0.65)
+                  : context.appPalette.border,
+            )
+          : BorderSide.none,
       showCheckmark: false,
     );
   }

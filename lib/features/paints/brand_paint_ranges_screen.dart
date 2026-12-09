@@ -172,7 +172,13 @@ class _PaintRangeCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Expanded(child: ColoredBox(color: Color(0xFF000000))),
+              Expanded(
+                child: ColoredBox(
+                  color: context.isDarkTheme
+                      ? context.appPalette.elevatedSurface
+                      : const Color(0xFF000000),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,

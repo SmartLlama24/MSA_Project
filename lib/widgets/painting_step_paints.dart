@@ -70,15 +70,15 @@ class PaintingStepPaints extends StatelessWidget {
                 Text(
                   _statusLabel(paint.userStatus),
                   style: TextStyle(
-                    color: _statusColor(paint.userStatus),
+                    color: _statusColor(context, paint.userStatus),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Icon(
-                  _statusIcon(paint.userStatus),
-                  color: _statusColor(paint.userStatus),
+                  _statusIcon(context, paint.userStatus),
+                  color: _statusColor(context, paint.userStatus),
                   size: 20,
                 ),
               ],
@@ -95,17 +95,29 @@ String _statusLabel(PaintOwnershipStatus status) => switch (status) {
   PaintOwnershipStatus.unowned => 'Unowned',
 };
 
-IconData _statusIcon(PaintOwnershipStatus status) => switch (status) {
-  PaintOwnershipStatus.owned => Icons.check_circle_outline,
-  PaintOwnershipStatus.wanted => Icons.bookmark,
-  PaintOwnershipStatus.unowned => Icons.error_outline,
-};
+IconData _statusIcon(BuildContext context, PaintOwnershipStatus status) =>
+    switch (status) {
+      PaintOwnershipStatus.owned => Icons.check_circle_outline,
+      PaintOwnershipStatus.wanted => Icons.bookmark,
+      PaintOwnershipStatus.unowned => context.isDarkTheme
+          ? Icons.radio_button_unchecked
+          : Icons.error_outline,
+    };
 
-Color _statusColor(PaintOwnershipStatus status) => switch (status) {
-  PaintOwnershipStatus.owned => const Color(0xFF70C98B),
-  PaintOwnershipStatus.wanted => const Color(0xFFE2B85C),
-  PaintOwnershipStatus.unowned => const Color(0xFFE07171),
-};
+Color _statusColor(BuildContext context, PaintOwnershipStatus status) {
+  if (!context.isDarkTheme) {
+    return switch (status) {
+      PaintOwnershipStatus.owned => const Color(0xFF70C98B),
+      PaintOwnershipStatus.wanted => const Color(0xFFE2B85C),
+      PaintOwnershipStatus.unowned => const Color(0xFFE07171),
+    };
+  }
+  return switch (status) {
+    PaintOwnershipStatus.owned => context.appPalette.success,
+    PaintOwnershipStatus.wanted => context.appPalette.secondaryAccent,
+    PaintOwnershipStatus.unowned => context.appPalette.mutedText,
+  };
+}
 
 class _PaintSwatch extends StatelessWidget {
   const _PaintSwatch({required this.paint});

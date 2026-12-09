@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../features/auth/auth_gate.dart';
@@ -63,6 +64,24 @@ class _MiniatureAppState extends State<MiniatureApp> {
       title: 'Paintbench',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.themeFor(_selectedTheme),
+      builder: (context, child) {
+        final isDark = _selectedTheme == PaintbenchTheme.darkGold;
+        final palette = _selectedTheme.palette;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: isDark
+                ? Brightness.light
+                : Brightness.dark,
+            systemNavigationBarColor: palette.background,
+            systemNavigationBarIconBrightness: isDark
+                ? Brightness.light
+                : Brightness.dark,
+            systemNavigationBarDividerColor: palette.border,
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: AuthGate(
         authController: widget.authController,
         paintRepository: widget.paintRepository,

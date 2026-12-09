@@ -134,7 +134,7 @@ class ProjectsScreenState extends State<ProjectsScreen> {
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: const Text('Delete'),
           ),
@@ -372,7 +372,7 @@ class _ProjectCard extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: project.colors,
+                          colors: context.projectArtworkColors(project.colors),
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -382,7 +382,9 @@ class _ProjectCard extends StatelessWidget {
                               child: Icon(
                                 project.icon,
                                 size: 54,
-                                color: Colors.white.withValues(alpha: 0.82),
+                                color: context.isDarkTheme
+                                    ? context.appPalette.accent
+                                    : Colors.white.withValues(alpha: 0.82),
                               ),
                             )
                           : AuthenticatedImage(
@@ -394,9 +396,11 @@ class _ProjectCard extends StatelessWidget {
                                     child: Icon(
                                       project.icon,
                                       size: 54,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.82,
-                                      ),
+                                      color: context.isDarkTheme
+                                          ? context.appPalette.accent
+                                          : Colors.white.withValues(
+                                              alpha: 0.82,
+                                            ),
                                     ),
                                   ),
                             ),
