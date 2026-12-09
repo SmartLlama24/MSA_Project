@@ -78,7 +78,7 @@ class HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PAINTBENCH  /  YOUR WORKSPACE',
+                      'WARPAINT  /  YOUR WORKSHOP',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: context.appPalette.accent,
                         fontWeight: FontWeight.w800,
@@ -87,8 +87,8 @@ class HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Good evening, painter',
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      'Welcome back, commander.',
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ],
                 ),
@@ -160,7 +160,7 @@ class HomeScreenState extends State<HomeScreen> {
               _projectsError == null &&
               currentProject != null)
             Text(
-              'Your next miniature starts here.',
+              'Your next build starts with a single brushstroke.',
               style: TextStyle(color: context.appPalette.mutedText),
             ),
           const SizedBox(height: 24),
@@ -285,7 +285,7 @@ class _EmptyWorkbench extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Start a project to track your next miniature.',
+                'Start a project and get your next miniature underway.',
                 style: TextStyle(color: context.appPalette.mutedText),
               ),
             ],

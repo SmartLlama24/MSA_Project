@@ -151,7 +151,7 @@ class _PaintingSchemesScreenState extends State<PaintingSchemesScreen> {
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 6),
-                    const Text('Reusable recipes for your next miniature.'),
+                    const Text('Reusable paint recipes for your next miniature.'),
                   ],
                 ),
               ),
@@ -214,12 +214,12 @@ class _PaintingSchemesScreenState extends State<PaintingSchemesScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'No painting schemes yet',
+                    'No saved schemes yet',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Create a reusable set of steps and paints.',
+                    'Create your first paint recipe to get started.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),

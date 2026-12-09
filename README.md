@@ -1,7 +1,8 @@
-# Paintbench
+# Warpaint
 
-Paintbench is a miniature-painting project tracker. Its Android client is built
-with Flutter, and its API and data services run in a Spring Boot backend.
+Warpaint is a miniature-painting workshop for tracking projects, paints, and
+reusable schemes. Its Android client is built with Flutter, and its API and data
+services run in a Spring Boot backend.
 
 ## Architecture
 

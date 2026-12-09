@@ -118,7 +118,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Good evening, painter'), findsOneWidget);
+    expect(find.text('Welcome back, commander.'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Paints'), findsOneWidget);
@@ -138,14 +138,14 @@ void main() {
 
     await tester.tap(find.text('Schemes'));
     await tester.pumpAndSettle();
-    expect(find.text('No painting schemes yet'), findsOneWidget);
+    expect(find.text('No saved schemes yet'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('painter@example.com'), findsOneWidget);
     expect(find.text('Painting preferences'), findsNothing);
     expect(find.text('Notifications'), findsNothing);
-    expect(find.text('About Paintbench'), findsNothing);
+    expect(find.text('About Warpaint'), findsNothing);
   });
 
   testWidgets('profile shows current user project and owned paint counts', (
@@ -288,7 +288,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('No painting schemes yet'), findsOneWidget);
+      expect(find.text('No saved schemes yet'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Create scheme'));
       await tester.tap(find.text('Create scheme'));
@@ -942,7 +942,8 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('New to Paintbench? Create an account'));
+    expect(find.text('WARPAINT'), findsOneWidget);
+    await tester.tap(find.text('New to Warpaint? Create an account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();

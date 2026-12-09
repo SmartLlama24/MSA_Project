@@ -255,7 +255,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'Your painting journey starts here.',
+              'Keep your paints close and your brushes ready.',
               style: TextStyle(
                 color: context.appPalette.mutedText,
                 fontSize: 12,

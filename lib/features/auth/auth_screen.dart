@@ -114,7 +114,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 22),
                   Text(
-                    'PAINTBENCH',
+                    'WARPAINT',
                     style: TextStyle(
                       color: context.appPalette.accent,
                       fontSize: 11,
@@ -247,7 +247,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Text(
                       _isRegistering
                           ? 'Already have an account? Sign in'
-                          : 'New to Paintbench? Create an account',
+                          : 'New to Warpaint? Create an account',
                     ),
                   ),
                 ],

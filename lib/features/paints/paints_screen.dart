@@ -76,7 +76,7 @@ class _PaintsScreenState extends State<PaintsScreen> {
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 6),
-                const Text('Browse colors by paint brand.'),
+                const Text('Browse the paint rack by brand.'),
               ],
             ),
           ),

@@ -61,7 +61,7 @@ class _MiniatureAppState extends State<MiniatureApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Paintbench',
+      title: 'Warpaint',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.themeFor(_selectedTheme),
       builder: (context, child) {
