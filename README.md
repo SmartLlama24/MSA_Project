@@ -158,15 +158,38 @@ $env:APP_STORAGE_DIR = "C:\paintbench-data\uploads"
 `DB_URL` defaults to the local development URL shown above. Database username
 and password and `JWT_SECRET_BASE64` are required; do not commit real values or
 print them in logs. Keep a stable JWT secret between backend restarts so
-sessions remain valid. Keep `APP_STORAGE_DIR` on a persistent disk with enough
-space and back it up separately from PostgreSQL.
+sessions remain valid. For local deployments, keep `APP_STORAGE_DIR` on a
+persistent disk with enough space and back it up separately from PostgreSQL.
 
 The default Spring profile is `dev`; it uses the local database URL and the
-`uploads` directory unless overridden. For production, set
-`SPRING_PROFILES_ACTIVE=prod` and explicitly provide `DB_URL`,
-`DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET_BASE64`, and `APP_STORAGE_DIR`.
-Production deployments should terminate HTTPS at the backend or its trusted
-reverse proxy and should use a least-privilege database role.
+`uploads` directory unless overridden. The server listens on the `PORT`
+environment variable when provided, and otherwise uses port `8080`.
+
+### Render production environment
+
+Set these variables in the Render service environment. Do not commit their
+values to the repository:
+
+| Variable | Purpose |
+|---|---|
+| `SPRING_PROFILES_ACTIVE=prod` | Explicitly activates the production profile; the default profile remains `dev`. |
+| `DB_URL` | Neon PostgreSQL JDBC URL. Username and password should be supplied separately. The production profile requires PostgreSQL SSL. |
+| `DB_USERNAME` | Neon database role used by the backend. Use a least-privilege role. |
+| `DB_PASSWORD` | Password for `DB_USERNAME`; store it as a Render secret. |
+| `JWT_SECRET_BASE64` | Base64-encoded JWT signing key that decodes to at least 32 bytes. Keep it stable across restarts and store it as a Render secret. |
+| `APP_STORAGE_DIR` | Writable directory used by the current filesystem image storage. |
+| `PORT` | Port supplied by Render; Spring Boot falls back to `8080` when it is absent. Normally Render manages this value. |
+
+The current filesystem image storage is temporary on Render: files may be lost
+when an instance restarts, is redeployed, or runs on another instance. Do not
+use it for permanent user uploads. Cloudflare R2 storage is planned for a later
+stage. Render should terminate HTTPS for the service; use the HTTPS API URL in
+release clients.
+
+The restored Neon database already has Flyway history through version 4.
+Hibernate remains in `validate` mode, and the existing Flyway configuration
+has not been changed. Confirm the restored history before starting the service;
+do not remove or edit migrations that have already been applied.
 
 Brand logos already live in `backend/uploads/brand-logos`. If you choose a
 different storage root, copy that `brand-logos` directory into the new root.
