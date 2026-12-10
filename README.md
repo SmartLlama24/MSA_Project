@@ -221,7 +221,9 @@ time with `--dart-define=API_BASE_URL=...`.
 
 The Android debug manifest allows cleartext HTTP for local development. Use an
 HTTPS backend URL for release deployments; do not expose the development
-database or an HTTP backend to the public internet.
+database or an HTTP backend to the public internet. Release mode requires
+`API_BASE_URL` to be set to an absolute HTTPS URL and rejects URLs containing
+credentials. The Render URL is supplied at build time, not stored in the app.
 
 ### 4. Tests and builds
 
@@ -231,8 +233,11 @@ From the Flutter project root:
 flutter test
 flutter analyze
 flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:8080
-flutter build apk --release --dart-define=API_BASE_URL=https://<your-api-host>
+flutter build apk --release --dart-define=API_BASE_URL=https://your-render-service.onrender.com
 ```
+
+Replace `your-render-service.onrender.com` with the actual Render service
+hostname. No credentials or secrets belong in `API_BASE_URL`.
 
 From `backend/`, with the database environment variables configured:
 
