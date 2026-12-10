@@ -15,7 +15,7 @@ Spring Boot API
     v
 PostgreSQL
 
-Spring Boot API ---- private image files ---- backend filesystem
+Spring Boot API ---- private image objects ---- configured storage provider
 ```
 
 - **Flutter** owns the screens, local theme preference, image picking, and API
@@ -24,8 +24,9 @@ Spring Boot API ---- private image files ---- backend filesystem
   rules, implements application logic, and serves the REST API.
 - **PostgreSQL** stores accounts, catalog data, projects, steps, schemes, paint
   associations, and image metadata. Image bytes are not stored in PostgreSQL.
-- **Filesystem storage** holds brand logos and uploaded project/scheme images.
-  The root is configurable with `APP_STORAGE_DIR`.
+- **Image storage** is accessed through a storage interface. Filesystem storage
+  remains the default provider; the opt-in Neon Object Storage provider is not
+  active in the production profile.
 
 ## Backend structure
 
@@ -43,8 +44,8 @@ The backend follows a conventional layered design:
   JWT encoder/decoder configuration.
 - `service/JwtService.java` and `service/RefreshTokenService.java`: signed
   access tokens and hashed, revocable refresh-token handling.
-- `service/FileStorageService.java`: image validation and safe filesystem
-  operations.
+- `storage/ImageStorage.java` and its providers: image storage operations,
+  shared image validation, and filesystem/S3-compatible implementations.
 
 ## Database
 
@@ -182,9 +183,112 @@ values to the repository:
 
 The current filesystem image storage is temporary on Render: files may be lost
 when an instance restarts, is redeployed, or runs on another instance. Do not
-use it for permanent user uploads. Cloudflare R2 storage is planned for a later
-stage. Render should terminate HTTPS for the service; use the HTTPS API URL in
-release clients.
+use it for permanent user uploads. Neon Object Storage is available as an
+opt-in but is not enabled for the current production service. Render should
+terminate HTTPS for the service; use the HTTPS API URL in release clients.
+
+The Neon S3-compatible provider is opt-in and is not enabled by the current
+Render configuration. Local development continues to use filesystem storage
+without requiring Neon credentials or network access. To select Neon
+explicitly, set `APP_STORAGE_PROVIDER=neon` and provide:
+
+| Variable | Purpose |
+|---|---|
+| `NEON_S3_ENDPOINT` | Neon S3 endpoint: `https://br-polished-unit-bhlftzyg.storage.c-10.eu-central-1.aws.neon.tech`. |
+| `NEON_S3_REGION` | Bucket region: `eu-central-1`. |
+| `NEON_S3_ACCESS_KEY_ID` | Neon Object Storage access key ID. |
+| `NEON_S3_SECRET_ACCESS_KEY` | Neon Object Storage secret key; keep it in a secret manager. |
+| `NEON_S3_BUCKET` | Private bucket name: `warpaint-media`. |
+
+The S3 client uses path-style addressing as required by Neon. Keep the bucket
+private: images continue to be served through the existing API routes and
+authorization checks.
+
+Object storage operations do not participate in PostgreSQL transactions.
+Uploads can leave an unreferenced object if the database transaction later rolls back.
+Deletions are attempted only after commit, and moves copy to the new key before
+deleting the old key after commit; a failed cleanup can leave an orphan or
+duplicate object. There is no automatic reconciliation. Existing
+filesystem images have not been migrated and must not be deleted until their
+object-storage copies and references have been verified.
+
+To run the isolated Neon Object Storage integration test, provide all five
+`NEON_S3_*` variables above in the local environment, then explicitly enable
+it. The test only addresses randomly generated objects under
+`warpaint-integration-tests/`:
+
+```powershell
+$env:NEON_STORAGE_INTEGRATION_TESTS = "true"
+.\mvnw.cmd -Pneon-integration verify
+```
+
+The `neon-integration` Maven profile skips ordinary Surefire tests and runs the
+Failsafe integration test. The test itself is disabled unless
+`NEON_STORAGE_INTEGRATION_TESTS` is exactly `true`. Keep credentials in a local
+secret manager or shell environment; do not commit them.
+
+### One-time filesystem image migration
+
+The standalone migration command copies supported images from the existing
+filesystem storage root to the private Neon bucket, preserving each relative
+path as the object key. It does not start the API, connect to PostgreSQL, modify
+database records, or delete or alter source files. It writes one CSV row for
+each discovered file; internal pending-delete/upload staging files and
+symbolic links are explicitly marked `SKIPPED`. A regular file with an
+unsupported or invalid image signature is marked `FAILED` so it cannot be
+overlooked.
+
+Before a real run, stop backend instances and other processes that can change
+the source image tree or write to the destination bucket. This prevents
+concurrent changes while the migration checks destination keys and uploads
+missing objects. Existing objects are downloaded and compared by size,
+SHA-256, and content type. Matching objects are marked
+`ALREADY_EXISTS_AND_VERIFIED`; differing objects are marked `CONFLICT` and are
+never intentionally overwritten. A failed transfer is recorded and processing
+continues with the next file.
+
+Run commands from `backend/`. A dry run uses no Neon credentials, creates no
+S3 client, and makes no network requests. Example for the default `uploads`
+directory:
+
+```powershell
+.\mvnw.cmd -Pneon-image-migration compile exec:java "-Dexec.args=--source-dir=uploads --report=target/neon-image-dry-run.csv --dry-run"
+```
+
+Review the CSV and confirm that the discovered paths and destination keys are
+expected before proceeding. If the application uses a different root, pass that
+directory with `--source-dir`; when omitted, the command uses `APP_STORAGE_DIR`
+or `uploads` relative to the current directory. The report path is required for
+review in practice; if omitted, a timestamped CSV is written under `target/`.
+The command refuses to overwrite an existing report or write the report inside
+the source directory.
+
+For the actual migration, set `NEON_S3_ENDPOINT`, `NEON_S3_REGION`,
+`NEON_S3_ACCESS_KEY_ID`, `NEON_S3_SECRET_ACCESS_KEY`, and `NEON_S3_BUCKET` in
+the shell environment. Credentials are read only by the isolated Neon storage
+configuration and are not printed or written to the CSV. For example:
+
+```powershell
+.\mvnw.cmd -Pneon-image-migration compile exec:java "-Dexec.args=--source-dir=uploads --report=target/neon-image-migration.csv"
+```
+
+The migration command explicitly selects the Neon provider in its own Spring
+context; it does not change `APP_STORAGE_PROVIDER` or the application's
+filesystem default. Use a new report path for each run. Re-running is safe:
+matching destination objects are verified and skipped, conflicts are reported
+without replacement, and failed files can be retried after resolving their
+cause.
+
+The CSV columns are source relative path, destination object key, file size,
+source SHA-256, destination SHA-256 when available, detected content type,
+status, and error details. `UPLOADED_AND_VERIFIED` and
+`ALREADY_EXISTS_AND_VERIFIED` indicate matching size, hash, and content type.
+`FAILED` and `CONFLICT` cause the command to return a non-zero status.
+`SKIPPED` entries must be reviewed; they are not silently ignored. Confirm that
+there are no failures or conflicts, review every skipped entry, and reconcile
+the uploaded/already-verified counts with the image files in the source tree
+before changing the application's storage provider. Keep the original files
+until that review and any independent backups are complete.
 
 The restored Neon database already has Flyway history through version 4.
 Hibernate remains in `validate` mode, and the existing Flyway configuration

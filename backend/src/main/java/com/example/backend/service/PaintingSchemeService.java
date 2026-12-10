@@ -29,6 +29,7 @@ import com.example.backend.scheme.dto.PaintingSchemeStepResponse;
 import com.example.backend.scheme.dto.ReorderPaintingSchemeStepsRequest;
 import com.example.backend.scheme.dto.SetPaintingSchemeStepPaintsRequest;
 import com.example.backend.scheme.dto.UpdatePaintingSchemeRequest;
+import com.example.backend.storage.ImageStorage;
 import com.example.backend.storage.StoredFile;
 import com.example.backend.storage.StoredImage;
 
@@ -42,14 +43,14 @@ public class PaintingSchemeService {
     private final PaintingSchemeStepRepository paintingSchemeStepRepository;
     private final PaintRepository paintRepository;
     private final EntityManager entityManager;
-    private final FileStorageService fileStorageService;
+    private final ImageStorage fileStorageService;
 
     public PaintingSchemeService(
             PaintingSchemeRepository paintingSchemeRepository,
             PaintingSchemeStepRepository paintingSchemeStepRepository,
             PaintRepository paintRepository,
             EntityManager entityManager,
-            FileStorageService fileStorageService) {
+            ImageStorage fileStorageService) {
         this.paintingSchemeRepository = paintingSchemeRepository;
         this.paintingSchemeStepRepository = paintingSchemeStepRepository;
         this.paintRepository = paintRepository;

@@ -10,17 +10,18 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.backend.catalog.dto.PaintBrandResponse;
 import com.example.backend.entity.PaintBrand;
 import com.example.backend.repository.PaintBrandRepository;
+import com.example.backend.storage.ImageStorage;
 import com.example.backend.storage.StoredFile;
 
 @Service
 public class PaintBrandService {
 
     private final PaintBrandRepository paintBrandRepository;
-    private final FileStorageService fileStorageService;
+    private final ImageStorage fileStorageService;
 
     public PaintBrandService(
             PaintBrandRepository paintBrandRepository,
-            FileStorageService fileStorageService) {
+            ImageStorage fileStorageService) {
         this.paintBrandRepository = paintBrandRepository;
         this.fileStorageService = fileStorageService;
     }

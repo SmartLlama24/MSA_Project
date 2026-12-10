@@ -1,4 +1,5 @@
 {
     "java.compile.nullAnalysis.mode": "automatic",
-    "cmake.sourceDirectory": "C:/Users/doosc/Desktop/MSA_Project/paint_app/linux"
+    "cmake.sourceDirectory": "C:/Users/doosc/Desktop/MSA_Project/paint_app/linux",
+    "java.configuration.updateBuildConfiguration": "interactive"
 }

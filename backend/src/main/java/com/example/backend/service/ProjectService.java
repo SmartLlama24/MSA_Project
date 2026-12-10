@@ -37,6 +37,7 @@ import com.example.backend.repository.PaintingSchemeStepRepository;
 import com.example.backend.repository.ProjectPhotoRepository;
 import com.example.backend.repository.ProjectRepository;
 import com.example.backend.repository.ProjectStepRepository;
+import com.example.backend.storage.ImageStorage;
 
 @Service
 public class ProjectService {
@@ -50,7 +51,7 @@ public class ProjectService {
     private final PaintingSchemeRepository paintingSchemeRepository;
     private final PaintingSchemeStepRepository paintingSchemeStepRepository;
     private final ProjectPhotoRepository projectPhotoRepository;
-    private final FileStorageService fileStorageService;
+    private final ImageStorage fileStorageService;
     private final EntityManager entityManager;
 
     public ProjectService(
@@ -60,7 +61,7 @@ public class ProjectService {
             PaintingSchemeRepository paintingSchemeRepository,
             PaintingSchemeStepRepository paintingSchemeStepRepository,
             ProjectPhotoRepository projectPhotoRepository,
-            FileStorageService fileStorageService,
+            ImageStorage fileStorageService,
             EntityManager entityManager) {
         this.projectRepository = projectRepository;
         this.projectStepRepository = projectStepRepository;

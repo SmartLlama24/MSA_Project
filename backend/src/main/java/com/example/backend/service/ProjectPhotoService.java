@@ -19,6 +19,7 @@ import com.example.backend.project.dto.ProjectPhotoResponse;
 import com.example.backend.repository.ProjectPhotoRepository;
 import com.example.backend.repository.ProjectRepository;
 import com.example.backend.repository.ProjectStepRepository;
+import com.example.backend.storage.ImageStorage;
 import com.example.backend.storage.StoredFile;
 import com.example.backend.storage.StoredImage;
 
@@ -31,14 +32,14 @@ public class ProjectPhotoService {
     private final ProjectRepository projectRepository;
     private final ProjectStepRepository projectStepRepository;
     private final ProjectPhotoRepository projectPhotoRepository;
-    private final FileStorageService fileStorageService;
+    private final ImageStorage fileStorageService;
     private final EntityManager entityManager;
 
     public ProjectPhotoService(
             ProjectRepository projectRepository,
             ProjectStepRepository projectStepRepository,
             ProjectPhotoRepository projectPhotoRepository,
-            FileStorageService fileStorageService,
+            ImageStorage fileStorageService,
             EntityManager entityManager) {
         this.projectRepository = projectRepository;
         this.projectStepRepository = projectStepRepository;
